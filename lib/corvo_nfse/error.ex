@@ -9,7 +9,9 @@ defmodule CorvoNfse.Error do
       `"http_500"`, `"network_error"`, `"timeout"`, `"invalid_json"`).
     * `:message` - human-readable message.
     * `:details` - list of `%{"field" => ..., "code" => ..., "message" => ...}`
-      maps for body validation failures (passed through unchanged).
+      maps for body validation failures (passed through unchanged). A few
+      codes carry an object instead, e.g. `EXTERNAL_ID_AMBIGUOUS` with
+      `%{"matches" => [...]}`.
     * `:request_id` - `requestId` body field or `X-Request-Id` header.
     * `:retry_after` - seconds to wait, from `retryAfter` or `Retry-After`.
 
@@ -35,7 +37,7 @@ defmodule CorvoNfse.Error do
           status: non_neg_integer() | nil,
           code: String.t() | nil,
           message: String.t() | nil,
-          details: [detail()] | nil,
+          details: [detail()] | map() | nil,
           request_id: String.t() | nil,
           retry_after: non_neg_integer() | nil
         }

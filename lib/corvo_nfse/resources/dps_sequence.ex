@@ -19,5 +19,25 @@ defmodule CorvoNfse.Resources.DpsSequence do
     Transport.request(client, :put, path(company_id), json: params)
   end
 
+  @doc """
+  Asks the government which DPS numbers are already used from the current one
+  on (`POST /v1/companies/:id/dps-sequence/check`). Answers `series`,
+  `nextNumber`, `usedNumbers`, `suggestedNext`, `moreMayBeUsed` and `checkedAt`.
+  """
+  @spec check(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def check(client, company_id) do
+    Transport.request(client, :post, path(company_id) <> "/check")
+  end
+
+  @doc """
+  Confirms the numbering (`POST /v1/companies/:id/dps-sequence/confirm`).
+  Params (optional): `"lastNumber"`, the last number already used; without it
+  the numbering stays as it is.
+  """
+  @spec confirm(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def confirm(client, company_id, params \\ %{}) when is_map(params) do
+    Transport.request(client, :post, path(company_id) <> "/confirm", json: params)
+  end
+
   defp path(company_id), do: "/companies/#{Transport.segment(company_id)}/dps-sequence"
 end

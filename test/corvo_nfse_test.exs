@@ -4,7 +4,7 @@ defmodule CorvoNfseTest do
   alias CorvoNfse.Types.Webhook
 
   test "exposes the package version" do
-    assert CorvoNfse.version() == "0.3.0"
+    assert CorvoNfse.version() == "0.4.0"
   end
 
   test "new/1 builds a configured client" do
@@ -14,17 +14,19 @@ defmodule CorvoNfseTest do
     assert client.base_url == "https://api.corvo.tech"
   end
 
-  test "webhook events are the canonical 12" do
+  test "webhook events are the canonical 42" do
     events = Webhook.events()
 
     assert is_list(events)
-    assert length(events) == 12
+    assert length(events) == 42
     assert Enum.all?(events, &is_binary/1)
     assert "nfse.invoice.fiscal_discrepancy" in events
     assert "nfse.invoice.cancelled" in events
     assert "nfse.invoice.cancellation_rejected" in events
     refute "webhook.test" in events
     assert "nfse.invoice.authorized" in events
+    assert "nfe.document.corrected" in events
+    assert "nfce.contingency.deadline_near" in events
 
     # function_exported?/3 returns false for modules that are compiled but not
     # yet loaded, so load it explicitly instead of relying on test order.
@@ -41,8 +43,10 @@ defmodule CorvoNfseTest do
                iterate: 2,
                list: 1,
                list: 2,
+               nfe_settings: 2,
                remove: 2,
-               update: 3
+               update: 3,
+               update_nfe_settings: 3
              ]
 
     assert public_functions(CorvoNfse.Resources.Certificates) ==
@@ -53,25 +57,42 @@ defmodule CorvoNfseTest do
                calculate: 2,
                cancel: 3,
                cancel: 4,
+               cancel_document: 3,
+               correct: 3,
                create: 2,
                create: 3,
                create_batch: 2,
+               create_inutilization: 2,
+               create_inutilization: 3,
+               discard: 2,
                download_url: 3,
                events: 2,
                events: 3,
                get: 2,
+               get_by_external_id: 2,
                iterate: 1,
                iterate: 2,
+               iterate_inutilizations: 1,
+               iterate_inutilizations: 2,
                list: 1,
                list: 2,
+               list_inutilizations: 1,
+               list_inutilizations: 2,
+               number_gaps: 2,
+               number_gaps: 3,
                overview: 1,
                overview: 2,
                pdf: 2,
+               pdf: 3,
+               resubmit: 3,
                review: 3,
                send_email: 2,
                send_email: 3,
                substitute: 3,
                substitute: 4,
+               sync: 2,
+               validate: 2,
+               validate: 3,
                xml: 2
              ]
 
