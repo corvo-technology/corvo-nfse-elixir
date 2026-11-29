@@ -1,7 +1,14 @@
 defmodule CorvoNfse.Resources.Invoices do
   @moduledoc """
-  NFS-e invoice lifecycle: create, create in batch, read, list, iterate, events,
-  downloads, email, cancellation, substitution, overview and manual review.
+  Invoice lifecycle for the three document types: NFS-e (the default), NF-e
+  (model 55, `"type" => "nfe"`) and NFC-e (model 65, `"type" => "nfce"`).
+
+  Create, create in batch, read (by id or by your own `externalId`), list,
+  iterate, events, downloads, email, cancellation, substitution, overview and
+  manual review (NFS-e), plus the NF-e/NFC-e routes: `validate/3` (dry-run),
+  `resubmit/3`, `sync/2`, `discard/2`, `correct/3` (correction letter, NF-e
+  only), `cancel_document/3`, `list_inutilizations/2`, `create_inutilization/3`
+  and `number_gaps/3`.
 
   Resources come straight in the response `data`, so `{:ok, invoice}` is the
   invoice map itself (camelCase wire keys, unchanged).
@@ -17,6 +24,15 @@ defmodule CorvoNfse.Resources.Invoices do
           | {:to, String.t()}
           | {:external_id, String.t()}
           | {:customer_tax_id, String.t()}
+          | {:type, String.t()}
+          | {:origin, String.t()}
+          | {:limit, pos_integer()}
+          | {:cursor, String.t()}
+
+  @type inutilization_list_option ::
+          {:type, String.t()}
+          | {:company_id, String.t()}
+          | {:status, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
 
@@ -31,7 +47,11 @@ defmodule CorvoNfse.Resources.Invoices do
   Pass `idempotency_key:` to send the `Idempotency-Key` header. The response
   is `202 Accepted`.
 
-  `{:ok, data}` is an invoice (`"status" => "queued"`) for
+  With `"type" => "nfe"` or `"nfce"` it issues an NF-e or an NFC-e (see
+  `CorvoNfse.Types.Nfe`): the answer is `%{"type" => ..., "id" => ..., "status" => ...}`
+  (`202`, or `201` for an NFC-e issued off-line); `idempotency_key:` is required.
+
+  For an NFS-e, `{:ok, data}` is an invoice (`"status" => "queued"`) for
   `"options" => %{"type" => "IMMEDIATE"}` (the default). With `"SCHEDULE"` or
   `"RECURRING"` (the latter also takes `"options" => %{"recurrence" =>
   %{"frequency" => "WEEKLY" | "BIWEEKLY" | "MONTHLY", "endsOn" => ...}}`) it is
@@ -68,7 +88,12 @@ defmodule CorvoNfse.Resources.Invoices do
   Estimates the taxes of an invoice without issuing, storing or charging
   anything (`POST /v1/invoices/calculate`).
 
-  Takes the same params as `create/3`. A fiscal gap is not an error: the
+  Takes the same params as `create/3` (for an NFS-e) or, with
+  `"type" => "nfe"` / `"nfce"`, the product params (`"items"`, `"companyId"`,
+  ...) to estimate the item taxes: the answer is then a product calculation
+  (`"items"` with `"nItem"`, `"vProd"`, `"vTotTrib"`, `"icmsSn"`,
+  `"approximateTaxes"`, `"ibsCbs"` and `"warnings"`, plus `"totals"` and
+  `"warnings"`), not the NFS-e shape. For an NFS-e a fiscal gap is not an error: the
   result has `"status" => "blocked"` with `"blocking"` and `"pendingFields"`.
   Money values are decimal strings.
   """
@@ -77,14 +102,33 @@ defmodule CorvoNfse.Resources.Invoices do
     Transport.request(client, :post, "/invoices/calculate", json: params)
   end
 
-  @doc "Reads an invoice (`GET /v1/invoices/:id`)."
+  @doc """
+  Reads an invoice (`GET /v1/invoices/:id`). The answer of an NF-e or an NFC-e
+  carries `"type" => "nfe" | "nfce"`; an NFS-e has no `"type"`.
+  """
   @spec get(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def get(client, id) do
     Transport.request(client, :get, "/invoices/#{Transport.segment(id)}")
   end
 
   @doc """
+  Finds an invoice by your own reference (`GET /v1/invoices/external/:externalId`).
+
+  Answers like `get/2`, for any type. An `externalId` is not unique: when more
+  than one note has it, the error is `409` with the code `EXTERNAL_ID_AMBIGUOUS`
+  and `error.details` listing the matches (`%{"id", "type", "status", "createdAt"}` each); with none, `404`.
+  """
+  @spec get_by_external_id(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def get_by_external_id(client, external_id) do
+    Transport.request(client, :get, "/invoices/external/#{Transport.segment(external_id)}")
+  end
+
+  @doc """
   Lists invoices (`GET /v1/invoices`) with cursor pagination.
+
+  `type:` is `"nfse"` (default), `"nfe"`, `"nfce"` or `"all"` (every type in
+  one summary shape); `origin:` is `"dashboard"`, `"api"`, `"integration"`,
+  `"schedule"` or `"import"`. `external_id:` works for every type.
 
   Filters use snake_case options (`company_id:`, `external_id:`) and are sent
   on the wire as `companyId`, `externalId`, etc.
@@ -114,10 +158,18 @@ defmodule CorvoNfse.Resources.Invoices do
     Transport.list(client, "/invoices/#{Transport.segment(id)}/events", query, :raw)
   end
 
-  @doc "Downloads the invoice PDF (`GET /v1/invoices/:id/pdf`) as raw bytes."
-  @spec pdf(Client.t(), String.t()) :: {:ok, Invoice.download()} | {:error, Error.t()}
-  def pdf(client, id) do
-    Transport.request_raw(client, :get, "/invoices/#{Transport.segment(id)}/pdf")
+  @doc """
+  Downloads the invoice PDF (`GET /v1/invoices/:id/pdf`) as raw bytes.
+
+  `layout:` (`"80mm"` default, or `"a4"`) is the paper of an NFC-e cupom; NFS-e
+  and NF-e ignore it.
+  """
+  @spec pdf(Client.t(), String.t(), [{:layout, String.t()}]) ::
+          {:ok, Invoice.download()} | {:error, Error.t()}
+  def pdf(client, id, opts \\ []) do
+    Transport.request_raw(client, :get, "/invoices/#{Transport.segment(id)}/pdf",
+      query: [layout: Keyword.get(opts, :layout)]
+    )
   end
 
   @doc "Downloads the invoice XML (`GET /v1/invoices/:id/xml`) as raw bytes."
@@ -232,6 +284,148 @@ defmodule CorvoNfse.Resources.Invoices do
     )
   end
 
+  @doc """
+  Dry-run of an NF-e or NFC-e (`POST /v1/invoices/validate`): runs the company
+  checks and every validator, and sends, saves and charges nothing.
+
+  `params` is the body of `create/3` with `"type" => "nfe"` or `"nfce"`.
+  `{:ok, %{"valid" => true, "accessKeyPreview" => key}}`, or a `422` error with
+  every problem in `details`. `include_xml: true` also returns the preview `"xml"`.
+  """
+  @spec validate(Client.t(), map(), [{:include_xml, boolean()}]) ::
+          {:ok, map()} | {:error, Error.t()}
+  def validate(client, params, opts \\ []) when is_map(params) do
+    query =
+      if Keyword.get(opts, :include_xml), do: [includeXml: "true"], else: []
+
+    Transport.request(client, :post, "/invoices/validate", json: params, query: query)
+  end
+
+  @doc """
+  Fixes a rejected NF-e or NFC-e and sends it again (`PUT /v1/invoices/:id`).
+
+  The body is the same as `create/3` with `"type" => "nfe"` (or `"nfce"`); the
+  number is kept and a new access key is drawn. Answers `202` (`"queued"`), or
+  `200` with `"replayed" => true` when the same body was already sent. Any
+  other state fails with `NFE_INVALID_STATE`.
+  """
+  @spec resubmit(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def resubmit(client, id, params) when is_map(params) do
+    Transport.request(client, :put, "/invoices/#{Transport.segment(id)}", json: params)
+  end
+
+  @doc """
+  Asks the SEFAZ about an NF-e by its access key (`POST /v1/invoices/:id/sync`),
+  for a note stuck in `manual_review` or `reconciliation_required`.
+  """
+  @spec sync(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def sync(client, id) do
+    Transport.request(client, :post, "/invoices/#{Transport.segment(id)}/sync")
+  end
+
+  @doc """
+  Gives up a rejected NF-e or NFC-e (`POST /v1/invoices/:id/discard`). It is
+  final; the number of a discarded note needs an inutilization.
+  """
+  @spec discard(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def discard(client, id) do
+    Transport.request(client, :post, "/invoices/#{Transport.segment(id)}/discard")
+  end
+
+  @doc """
+  Cancels an authorized NF-e or NFC-e (`POST /v1/invoices/:id/cancel`).
+
+  `justification` has 15 to 255 characters (`JUSTIFICATION_LENGTH`). Answers
+  `202` with `"cancelling"`; the webhook `nfe.document.cancelled` (or
+  `nfce.document.cancelled`) tells when the SEFAZ registers it. An NFC-e is
+  meant to be cancelled within 30 minutes of the authorization. For an NFS-e
+  use `cancel/4`.
+  """
+  @spec cancel_document(Client.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def cancel_document(client, id, justification) do
+    Transport.request(client, :post, "/invoices/#{Transport.segment(id)}/cancel",
+      json: %{"justification" => justification}
+    )
+  end
+
+  @doc """
+  Sends a correction letter (CC-e) for an authorized NF-e
+  (`POST /v1/invoices/:id/corrections`, answers `202`).
+
+  `correction` has 15 to 1000 characters (`CORRECTION_LENGTH`); up to 20 letters
+  per note (`CORRECTION_LIMIT_REACHED`). The NFC-e has no correction letter
+  (`INVOICE_OPERATION_NOT_SUPPORTED`). The result is in `events/3` and in the
+  webhook `nfe.document.corrected`.
+  """
+  @spec correct(Client.t(), String.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def correct(client, id, correction) do
+    Transport.request(client, :post, "/invoices/#{Transport.segment(id)}/corrections",
+      json: %{"correction" => correction}
+    )
+  end
+
+  @doc """
+  Lists the inutilizations of NF-e or NFC-e numbers
+  (`GET /v1/invoices/inutilizations`) with cursor pagination.
+
+  `type:` (`"nfe"` or `"nfce"`) is required; `company_id:` and `status:`
+  (`"pending"`, `"homologada"` or `"rejected"`) filter.
+  """
+  @spec list_inutilizations(Client.t(), [inutilization_list_option()]) ::
+          {:ok, Common.page()} | {:error, Error.t()}
+  def list_inutilizations(client, opts \\ []) do
+    Transport.list(client, "/invoices/inutilizations", inutilization_query(opts), :raw)
+  end
+
+  @doc "Lazily iterates every inutilization across pages (see `list_inutilizations/2`)."
+  @spec iterate_inutilizations(Client.t(), [inutilization_list_option()]) ::
+          {:ok, Enumerable.t()} | {:error, Error.t()}
+  def iterate_inutilizations(client, opts \\ []) do
+    Transport.paginate(client, "/invoices/inutilizations", inutilization_query(opts), :raw)
+  end
+
+  @doc """
+  Voids a range of numbers that will never be used
+  (`POST /v1/invoices/inutilizations`, answers `202` with the request in `pending`).
+
+  `params`: `"type"` (`"nfe"` or `"nfce"`), `"companyId"`, `"series"`, `"start"`,
+  `"end"` (1 to 999999999, start before end) and `"justification"` (15 to 255
+  characters). It cannot be undone. Pass `idempotency_key:` to send the
+  `Idempotency-Key` header.
+  """
+  @spec create_inutilization(Client.t(), map(), [{:idempotency_key, String.t()}]) ::
+          {:ok, map()} | {:error, Error.t()}
+  def create_inutilization(client, params, opts \\ []) when is_map(params) do
+    Transport.request(client, :post, "/invoices/inutilizations",
+      json: params,
+      idempotency_key: Keyword.get(opts, :idempotency_key)
+    )
+  end
+
+  @doc """
+  Lists the skipped numbers (`GET /v1/invoices/number-gaps`) of the NF-e or
+  NFC-e numbering: `type` is `"nfe"` or `"nfce"`; `company_id:` filters.
+  Each gap is `%{"companyId", "series", "start", "end"}` (inclusive).
+  """
+  @spec number_gaps(Client.t(), String.t(), [{:company_id, String.t()}]) ::
+          {:ok, [map()]} | {:error, Error.t()}
+  def number_gaps(client, type, opts \\ []) do
+    Transport.request(client, :get, "/invoices/number-gaps",
+      query: [type: type, companyId: Keyword.get(opts, :company_id)]
+    )
+  end
+
+  defp inutilization_query(opts) do
+    [
+      type: Keyword.get(opts, :type),
+      companyId: Keyword.get(opts, :company_id),
+      status: Keyword.get(opts, :status),
+      limit: Keyword.get(opts, :limit),
+      cursor: Keyword.get(opts, :cursor)
+    ]
+  end
+
   defp list_query(opts) do
     [
       companyId: Keyword.get(opts, :company_id),
@@ -240,6 +434,8 @@ defmodule CorvoNfse.Resources.Invoices do
       to: Keyword.get(opts, :to),
       externalId: Keyword.get(opts, :external_id),
       customerTaxId: Keyword.get(opts, :customer_tax_id),
+      type: Keyword.get(opts, :type),
+      origin: Keyword.get(opts, :origin),
       limit: Keyword.get(opts, :limit),
       cursor: Keyword.get(opts, :cursor)
     ]

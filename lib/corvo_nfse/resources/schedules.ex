@@ -14,12 +14,14 @@ defmodule CorvoNfse.Resources.Schedules do
   @type list_option ::
           {:status, String.t()}
           | {:company_id, String.t()}
+          | {:type, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
 
-  @type page_option :: {:limit, pos_integer()} | {:cursor, String.t()}
+  @type page_option ::
+          {:limit, pos_integer()} | {:cursor, String.t()} | {:type, String.t()}
 
-  @doc "Lists schedules (`GET /v1/schedules`); `status:` is `active`, `paused`, `completed` or `cancelled`."
+  @doc "Lists schedules (`GET /v1/schedules`); `status:` is `active`, `paused`, `completed` or `cancelled`; `type:` is `nfse` (default) or `nfe`."
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
     Transport.list(client, "/schedules", list_query(opts), :raw)
@@ -56,7 +58,7 @@ defmodule CorvoNfse.Resources.Schedules do
   @spec cancel(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def cancel(client, id), do: Transport.request(client, :post, path(id) <> "/cancel")
 
-  @doc "Log of every attempt to run a schedule, newest first."
+  @doc "Log of every attempt to run a schedule, newest first; `type:` is `nfse` (default) or `nfe`."
   @spec list_runs(Client.t(), String.t(), [page_option()]) ::
           {:ok, Common.page()} | {:error, Error.t()}
   def list_runs(client, id, opts \\ []) do
@@ -73,12 +75,17 @@ defmodule CorvoNfse.Resources.Schedules do
   defp path(id), do: "/schedules/#{Transport.segment(id)}"
 
   defp page_query(opts),
-    do: [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
+    do: [
+      limit: Keyword.get(opts, :limit),
+      cursor: Keyword.get(opts, :cursor),
+      type: Keyword.get(opts, :type)
+    ]
 
   defp list_query(opts) do
     [
       status: Keyword.get(opts, :status),
       companyId: Keyword.get(opts, :company_id),
+      type: Keyword.get(opts, :type),
       limit: Keyword.get(opts, :limit),
       cursor: Keyword.get(opts, :cursor)
     ]

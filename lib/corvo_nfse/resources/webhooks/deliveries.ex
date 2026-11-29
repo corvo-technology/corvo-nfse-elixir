@@ -10,12 +10,22 @@ defmodule CorvoNfse.Resources.Webhooks.Deliveries do
   @type list_option ::
           {:hours, pos_integer()}
           | {:environment, Webhook.environment()}
+          | {:invoice_id, String.t()}
+          | {:document_id, String.t()}
+          | {:event_type, String.t()}
+          | {:status, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
 
   @type stats_option :: {:hours, pos_integer()} | {:environment, Webhook.environment()}
 
-  @doc "Lists delivery attempts (`GET /v1/webhooks/deliveries`)."
+  @doc """
+  Lists delivery attempts (`GET /v1/webhooks/deliveries`).
+
+  Filters: `invoice_id:` (an NFS-e), `document_id:` (an NF-e or NFC-e),
+  `event_type:` and `status:` (`"pending"`, `"sent"`, `"delayed"`, `"failed"`
+  or `"manual_retry"`).
+  """
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
     Transport.list(client, "/webhooks/deliveries", list_query(opts), :raw)
@@ -58,6 +68,10 @@ defmodule CorvoNfse.Resources.Webhooks.Deliveries do
     [
       hours: Keyword.get(opts, :hours),
       environment: Keyword.get(opts, :environment),
+      invoice_id: Keyword.get(opts, :invoice_id),
+      document_id: Keyword.get(opts, :document_id),
+      event_type: Keyword.get(opts, :event_type),
+      status: Keyword.get(opts, :status),
       limit: Keyword.get(opts, :limit),
       cursor: Keyword.get(opts, :cursor)
     ]

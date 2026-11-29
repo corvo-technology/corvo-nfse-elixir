@@ -2,6 +2,42 @@
 
 All notable changes to `corvo_nfse` are documented here.
 
+## 0.4.0
+
+Follows the public API contract 0.4.0 (`spec/openapi.json`): all 111 operations are covered (17 new).
+Additive only: no existing public function changed its meaning.
+
+### Changed
+
+- `Invoices.calculate/2` for products (`"type" => "nfe" | "nfce"`) returns the product calculation (documented); `Companies.nfe_settings/3` takes `check: "sefaz"`.
+- `EXTERNAL_ID_AMBIGUOUS`: `error.details` is the list of matching notes (`id`, `type`, `status`, `createdAt`); an object in `details` is no longer passed through.
+
+### Added
+
+- **NF-e (model 55) and NFC-e (model 65)** through the same `Invoices` functions, picked by `"type" => "nfe" | "nfce"`:
+  `create/3`, `calculate/2`, `get/2`, `list/2` (`type:`, `origin:`, `external_id:`), `events/3`, `pdf/3` (`layout:` for the NFC-e cupom).
+- New `Invoices` functions: `validate/3` (dry-run), `resubmit/3` (`PUT`, fix a rejected note), `sync/2`, `discard/2`, `cancel_document/3`
+  (justification), `correct/3` (correction letter, NF-e only), `get_by_external_id/2`, `list_inutilizations/2`,
+  `iterate_inutilizations/2`, `create_inutilization/3` and `number_gaps/3`.
+- `Companies.nfe_settings/2` and `Companies.update_nfe_settings/3`.
+- `DpsSequence.check/2` and `DpsSequence.confirm/3` (check the numbering with the government).
+- `IntegrationOperations.list_pending/2`, `get/2`, `ignore/3` and `resolve/3`.
+- `ServiceFavorites.list/3` with `kind:` (`"product"` for the saved products); `create/3` takes `"kind" => "product"`.
+- `type:` filter (`"nfse"` or `"nfe"`) on `Schedules.list/2` and `list_runs/3`; `invoice_id:`, `document_id:`, `event_type:` and
+  `status:` filters on `Webhooks.Deliveries.list/2`.
+- 30 new webhook events (`nfe.document.*`, `nfe.inutilization.*`, `nfe.contingency.*`, `nfce.document.*`,
+  `nfce.inutilization.*`, `nfce.contingency.deadline_near`); `Types.Webhook.events/0` now lists the 42 events of the contract.
+- `CorvoNfse.Types.Nfe` documents the NF-e/NFC-e request and response shapes (items, recipient, payments, warnings).
+
+### Changed
+
+- `CorvoNfse.Error` `details` can also be a map (e.g. `EXTERNAL_ID_AMBIGUOUS` has `%{"matches" => [...]}`); it was dropped before.
+- `Webhook.events/0` returns 42 events instead of 12 (the 12 NFS-e ones are still there).
+
+### Not breaking
+
+- `Invoices.cancel/4` stays the NFS-e cancel (reason + description); use `cancel_document/3` for NF-e and NFC-e.
+
 ## 0.3.0
 
 Follows the public API contract 0.3.0 (`spec/openapi.json`): all 94 operations are covered, and

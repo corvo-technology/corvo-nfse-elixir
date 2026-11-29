@@ -62,6 +62,38 @@ defmodule CorvoNfse.Resources.Companies do
     Transport.request(client, :delete, "/companies/#{Transport.segment(id)}")
   end
 
+  @doc """
+  Reads the NF-e/NFC-e settings of a company (`GET /v1/companies/:id/nfe-settings`):
+  default CSOSN, natOp, series (`defaultSeries`, `nfceDefaultSeries`), `pCredSN`
+  and `readiness` (what is still missing to issue).
+
+  ## Options
+
+    * `:check` - `"sefaz"` asks the SEFAZ now and fills `readiness` with the
+      live answer.
+  """
+  @spec nfe_settings(Client.t(), String.t(), keyword()) :: {:ok, map()} | {:error, Error.t()}
+  def nfe_settings(client, id, opts \\ []) do
+    Transport.request(client, :get, "/companies/#{Transport.segment(id)}/nfe-settings",
+      query: [check: Keyword.get(opts, :check)]
+    )
+  end
+
+  @doc """
+  Sets the NF-e/NFC-e settings of a company (`PUT /v1/companies/:id/nfe-settings`).
+
+  Params: `"defaultCsosn"` (`"102"`, `"101"`, `"400"` or `"500"`; 101 needs
+  `"pCredSN"`), `"defaultNatOp"`, `"defaultSeries"`, `"nfceDefaultSeries"`,
+  `"defaultOrigin"`, `"pCredSN"`, `"crt"` and the PIS/COFINS defaults.
+  """
+  @spec update_nfe_settings(Client.t(), String.t(), map()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def update_nfe_settings(client, id, params) when is_map(params) do
+    Transport.request(client, :put, "/companies/#{Transport.segment(id)}/nfe-settings",
+      json: params
+    )
+  end
+
   defp list_query(opts) do
     [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
   end

@@ -16,11 +16,44 @@ defmodule CorvoNfse.Types.Webhook do
     "nfse.invoice.fiscal_discrepancy",
     "nfse.invoice.cancelled",
     "nfse.invoice.cancellation_rejected",
-    "nfse.invoice.taker_rejected"
+    "nfse.invoice.taker_rejected",
+    "nfe.document.authorized",
+    "nfe.document.rejected",
+    "nfe.document.denied",
+    "nfe.document.failed",
+    "nfe.document.reconciliation_required",
+    "nfe.document.manual_review",
+    "nfe.document.documents_ready",
+    "nfe.document.email_sent",
+    "nfe.document.email_failed",
+    "nfe.document.cancelled",
+    "nfe.document.cancellation_rejected",
+    "nfe.document.corrected",
+    "nfe.inutilization.completed",
+    "nfe.inutilization.rejected",
+    "nfce.document.authorized",
+    "nfce.document.rejected",
+    "nfce.document.denied",
+    "nfce.document.failed",
+    "nfce.document.reconciliation_required",
+    "nfce.document.manual_review",
+    "nfce.document.documents_ready",
+    "nfce.document.email_sent",
+    "nfce.document.email_failed",
+    "nfce.document.cancelled",
+    "nfce.document.cancellation_rejected",
+    "nfce.inutilization.completed",
+    "nfce.inutilization.rejected",
+    "nfce.contingency.deadline_near",
+    "nfe.contingency.entered",
+    "nfe.contingency.exited"
   ]
 
   @typedoc """
-  Webhook event wire value - one of the canonical 12 events from `events/0`:
+  Webhook event wire value - one of the canonical 42 events from `events/0`: the 12 NFS-e events,
+  the `nfe.document.*`, `nfe.inutilization.*`, `nfe.contingency.*`,
+  `nfce.document.*`, `nfce.inutilization.*` and `nfce.contingency.deadline_near`
+  events, and, for the NFS-e:
   `nfse.invoice.authorized`, `nfse.invoice.rejected`, `nfse.invoice.failed`,
   `nfse.invoice.reconciliation_required`, `nfse.invoice.manual_review`,
   `nfse.invoice.documents_ready`, `nfse.invoice.email_sent`,
@@ -42,7 +75,7 @@ defmodule CorvoNfse.Types.Webhook do
   """
   @type environment :: String.t()
 
-  @doc "The canonical 12 webhook events."
+  @doc "The canonical 42 webhook events (NFS-e, NF-e and NFC-e)."
   @spec events() :: [String.t()]
   def events, do: @events
 

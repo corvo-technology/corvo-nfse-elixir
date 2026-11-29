@@ -59,6 +59,9 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       "companies_get" => &Companies.get(&1, "c1"),
       "companies_update" => &Companies.update(&1, "c1", %{"legalName" => "Acme"}),
       "companies_delete" => &Companies.remove(&1, "c1"),
+      "companies_getNfeSettings" => &Companies.nfe_settings(&1, "c1"),
+      "companies_updateNfeSettings" =>
+        &Companies.update_nfe_settings(&1, "c1", %{"defaultCsosn" => "102"}),
       "accountantPackage_get" => &AccountantPackage.get(&1, "c1"),
       "accountantPackage_update" =>
         &AccountantPackage.update(&1, "c1", %{"accountantEmail" => "a@b.co"}),
@@ -75,6 +78,8 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       "serviceFavorites_delete" => &ServiceFavorites.remove(&1, "c1", "f1"),
       "dpsSequence_get" => &DpsSequence.get(&1, "c1"),
       "dpsSequence_set" => &DpsSequence.set(&1, "c1", %{"lastNumber" => 10}),
+      "dpsSequence_check" => &DpsSequence.check(&1, "c1"),
+      "dpsSequence_confirm" => &DpsSequence.confirm(&1, "c1", %{"lastNumber" => 10}),
       "fiscalProfiles_list" => &FiscalProfiles.list(&1, "c1"),
       "fiscalProfiles_upsert" => &FiscalProfiles.upsert(&1, "c1", %{"validFrom" => "2026-01-01"}),
       "fiscalProfiles_approve" => &FiscalProfiles.approve(&1, "c1", "p1"),
@@ -127,6 +132,11 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       "integrationOperations_completeCustomer" =>
         &IntegrationOperations.complete_customer(&1, "o1", %{"taxId" => "52998224725"}),
       "integrationOperations_retry" => &IntegrationOperations.retry(&1, "o1"),
+      "integrationOperations_listPending" => &IntegrationOperations.list_pending/1,
+      "integrationOperations_get" => &IntegrationOperations.get(&1, "o1"),
+      "integrationOperations_ignore" =>
+        &IntegrationOperations.ignore(&1, "o1", %{"reason" => "not a sale"}),
+      "integrationOperations_resolve" => &IntegrationOperations.resolve(&1, "o1", %{}),
       "integrations_listProviders" => &Integrations.list_providers/1,
       "invoices_list" => &Invoices.list/1,
       "invoices_create" => &Invoices.create(&1, %{"amount" => 1}, idempotency_key: "k"),
@@ -145,6 +155,28 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       "invoices_calculate" => &Invoices.calculate(&1, %{"amount" => 1}),
       "invoices_overview" => &Invoices.overview/1,
       "invoices_review" => &Invoices.review(&1, "retry", ["i1"]),
+      "invoices_getByExternalId" => &Invoices.get_by_external_id(&1, "ext-1"),
+      "invoices_validate" => &Invoices.validate(&1, %{"type" => "nfe"}),
+      "invoices_resubmit" => &Invoices.resubmit(&1, "i1", %{"type" => "nfe"}),
+      "invoices_sync" => &Invoices.sync(&1, "i1"),
+      "invoices_discard" => &Invoices.discard(&1, "i1"),
+      "invoices_correct" =>
+        &Invoices.correct(&1, "i1", "Corrigir o endereço de entrega para Rua das Flores"),
+      "invoices_listInutilizations" => &Invoices.list_inutilizations(&1, type: "nfe"),
+      "invoices_createInutilization" =>
+        &Invoices.create_inutilization(
+          &1,
+          %{
+            "type" => "nfe",
+            "companyId" => "c1",
+            "series" => 1,
+            "start" => 10,
+            "end" => 12,
+            "justification" => "Numeração pulada por falha do sistema"
+          },
+          idempotency_key: "k"
+        ),
+      "invoices_numberGaps" => &Invoices.number_gaps(&1, "nfe"),
       "schedules_list" => &Schedules.list/1,
       "schedules_get" => &Schedules.get(&1, "s1"),
       "schedules_update" => &Schedules.update(&1, "s1", %{"frequency" => "WEEKLY"}),
@@ -167,9 +199,9 @@ defmodule CorvoNfse.OpenapiCoverageTest do
                           {op["operationId"], String.upcase(method), path, op}
                         end)
 
-  test "the vendored contract is 0.3.0 with 94 operations" do
-    assert @contract["info"]["version"] == "0.3.0"
-    assert length(@contract_operations) == 94
+  test "the vendored contract is 0.4.0 with 111 operations" do
+    assert @contract["info"]["version"] == "0.4.0"
+    assert length(@contract_operations) == 111
   end
 
   test "every operationId of the contract is implemented, and nothing else is mapped" do

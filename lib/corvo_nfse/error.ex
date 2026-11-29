@@ -10,6 +10,8 @@ defmodule CorvoNfse.Error do
     * `:message` - human-readable message.
     * `:details` - list of `%{"field" => ..., "code" => ..., "message" => ...}`
       maps for body validation failures (passed through unchanged).
+      `EXTERNAL_ID_AMBIGUOUS` lists the matching notes as
+      `%{"id" => ..., "type" => ..., "status" => ..., "createdAt" => ...}`.
     * `:request_id` - `requestId` body field or `X-Request-Id` header.
     * `:retry_after` - seconds to wait, from `retryAfter` or `Retry-After`.
 

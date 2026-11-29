@@ -388,7 +388,7 @@ defmodule CorvoNfse.Transport do
       status: status,
       code: error_code(data, status),
       message: error_message(data, status),
-      details: if(is_list(Map.get(data, "details")), do: Map.get(data, "details"), else: nil),
+      details: error_details(Map.get(data, "details")),
       request_id: error_request_id(data, response),
       retry_after: error_retry_after(data, header(response, "retry-after"))
     }
@@ -411,6 +411,9 @@ defmodule CorvoNfse.Transport do
       true -> "Request failed with status #{status}"
     end
   end
+
+  defp error_details(details) when is_list(details), do: details
+  defp error_details(_details), do: nil
 
   defp error_request_id(data, response) do
     case Map.get(data, "requestId") do

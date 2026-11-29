@@ -4,6 +4,43 @@ defmodule CorvoNfse.Resources.IntegrationOperations do
   alias CorvoNfse.{Client, Error, Transport}
 
   @doc """
+  Lists the sales of all connections that wait for you to complete them
+  (`GET /v1/integrations/operations`). Options: `environment:` (`"test"` or
+  `"live"`) and `limit:`.
+  """
+  @spec list_pending(Client.t(), [{:environment, String.t()} | {:limit, pos_integer()}]) ::
+          {:ok, [map()]} | {:error, Error.t()}
+  def list_pending(client, opts \\ []) do
+    Transport.request(client, :get, "/integrations/operations",
+      query: [environment: Keyword.get(opts, :environment), limit: Keyword.get(opts, :limit)]
+    )
+  end
+
+  @doc "Reads one sale, with the service its invoice would describe."
+  @spec get(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
+  def get(client, id), do: Transport.request(client, :get, path(id))
+
+  @doc """
+  Marks a sale as one that needs no invoice
+  (`POST /v1/integrations/operations/:id/ignore`). Params: `"reason"` (required,
+  up to 200 characters).
+  """
+  @spec ignore(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def ignore(client, id, params) when is_map(params) do
+    Transport.request(client, :post, path(id) <> "/ignore", json: params)
+  end
+
+  @doc """
+  Completes the data of a sale and issues its invoice
+  (`POST /v1/integrations/operations/:id/resolve`). Params: `"customer"`,
+  `"service"` and `"sendEmail"`, all optional.
+  """
+  @spec resolve(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def resolve(client, id, params \\ %{}) when is_map(params) do
+    Transport.request(client, :post, path(id) <> "/resolve", json: params)
+  end
+
+  @doc """
   Fills in the customer of an operation waiting for it. Params: `taxId`
   (required), `name` and `email`.
   """
