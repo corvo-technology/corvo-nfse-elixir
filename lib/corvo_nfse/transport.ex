@@ -412,7 +412,7 @@ defmodule CorvoNfse.Transport do
     end
   end
 
-  defp error_details(details) when is_list(details) or is_map(details), do: details
+  defp error_details(details) when is_list(details), do: details
   defp error_details(_details), do: nil
 
   defp error_request_id(data, response) do

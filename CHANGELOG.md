@@ -7,6 +7,11 @@ All notable changes to `corvo_nfse` are documented here.
 Follows the public API contract 0.4.0 (`spec/openapi.json`): all 111 operations are covered (17 new).
 Additive only: no existing public function changed its meaning.
 
+### Changed
+
+- `Invoices.calculate/2` for products (`"type" => "nfe" | "nfce"`) returns the product calculation (documented); `Companies.nfe_settings/3` takes `check: "sefaz"`.
+- `EXTERNAL_ID_AMBIGUOUS`: `error.details` is the list of matching notes (`id`, `type`, `status`, `createdAt`); an object in `details` is no longer passed through.
+
 ### Added
 
 - **NF-e (model 55) and NFC-e (model 65)** through the same `Invoices` functions, picked by `"type" => "nfe" | "nfce"`:

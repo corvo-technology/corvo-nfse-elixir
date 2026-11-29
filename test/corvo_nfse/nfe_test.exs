@@ -200,14 +200,27 @@ defmodule CorvoNfse.NfeTest do
     end
 
     test "get_by_external_id/2 returns EXTERNAL_ID_AMBIGUOUS with the matches" do
-      matches = [%{"id" => "a", "type" => "nfe"}, %{"id" => "b", "type" => "nfse"}]
+      matches = [
+        %{
+          "id" => "a",
+          "type" => "nfe",
+          "status" => "authorized",
+          "createdAt" => "2026-11-01T10:00:00Z"
+        },
+        %{
+          "id" => "b",
+          "type" => "nfse",
+          "status" => "issued",
+          "createdAt" => "2026-11-02T10:00:00Z"
+        }
+      ]
 
       expect_request(
         json_response(
           %{
             "code" => "EXTERNAL_ID_AMBIGUOUS",
             "message" => "more than one",
-            "details" => %{"matches" => matches}
+            "details" => matches
           },
           status: 409
         )
@@ -216,7 +229,7 @@ defmodule CorvoNfse.NfeTest do
       assert {:error, %Error{status: 409, code: "EXTERNAL_ID_AMBIGUOUS"} = error} =
                Invoices.get_by_external_id(client(), "dup")
 
-      assert error.details == %{"matches" => matches}
+      assert error.details == matches
     end
 
     test "get_by_external_id/2 returns the 404 as an error" do
@@ -362,6 +375,13 @@ defmodule CorvoNfse.NfeTest do
       assert get.method == :get and get.url == @base <> "/companies/#{@id}/nfe-settings"
       assert put.method == :put and put.url == @base <> "/companies/#{@id}/nfe-settings"
       assert json_body(put) == %{"defaultCsosn" => "101", "pCredSN" => 2.5}
+    end
+
+    test "nfe_settings/3 sends check=sefaz" do
+      expect_request(json_response(%{"data" => %{"missing" => []}}))
+
+      assert {:ok, _} = Companies.nfe_settings(client(), @id, check: "sefaz")
+      assert assert_request().url == @base <> "/companies/#{@id}/nfe-settings?check=sefaz"
     end
 
     test "DpsSequence.check/2 and confirm/3" do

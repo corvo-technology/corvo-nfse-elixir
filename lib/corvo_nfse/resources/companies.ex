@@ -66,10 +66,17 @@ defmodule CorvoNfse.Resources.Companies do
   Reads the NF-e/NFC-e settings of a company (`GET /v1/companies/:id/nfe-settings`):
   default CSOSN, natOp, series (`defaultSeries`, `nfceDefaultSeries`), `pCredSN`
   and `readiness` (what is still missing to issue).
+
+  ## Options
+
+    * `:check` - `"sefaz"` asks the SEFAZ now and fills `readiness` with the
+      live answer.
   """
-  @spec nfe_settings(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
-  def nfe_settings(client, id) do
-    Transport.request(client, :get, "/companies/#{Transport.segment(id)}/nfe-settings")
+  @spec nfe_settings(Client.t(), String.t(), keyword()) :: {:ok, map()} | {:error, Error.t()}
+  def nfe_settings(client, id, opts \\ []) do
+    Transport.request(client, :get, "/companies/#{Transport.segment(id)}/nfe-settings",
+      query: [check: Keyword.get(opts, :check)]
+    )
   end
 
   @doc """

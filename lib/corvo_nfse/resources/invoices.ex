@@ -90,7 +90,10 @@ defmodule CorvoNfse.Resources.Invoices do
 
   Takes the same params as `create/3` (for an NFS-e) or, with
   `"type" => "nfe"` / `"nfce"`, the product params (`"items"`, `"companyId"`,
-  ...) to estimate the item taxes. A fiscal gap is not an error: the
+  ...) to estimate the item taxes: the answer is then a product calculation
+  (`"items"` with `"nItem"`, `"vProd"`, `"vTotTrib"`, `"icmsSn"`,
+  `"approximateTaxes"`, `"ibsCbs"` and `"warnings"`, plus `"totals"` and
+  `"warnings"`), not the NFS-e shape. For an NFS-e a fiscal gap is not an error: the
   result has `"status" => "blocked"` with `"blocking"` and `"pendingFields"`.
   Money values are decimal strings.
   """
@@ -113,7 +116,7 @@ defmodule CorvoNfse.Resources.Invoices do
 
   Answers like `get/2`, for any type. An `externalId` is not unique: when more
   than one note has it, the error is `409` with the code `EXTERNAL_ID_AMBIGUOUS`
-  and `details.matches`; with none, `404`.
+  and `error.details` listing the matches (`%{"id", "type", "status", "createdAt"}` each); with none, `404`.
   """
   @spec get_by_external_id(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def get_by_external_id(client, external_id) do

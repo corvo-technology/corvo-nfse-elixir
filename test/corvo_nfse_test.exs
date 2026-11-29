@@ -44,6 +44,7 @@ defmodule CorvoNfseTest do
                list: 1,
                list: 2,
                nfe_settings: 2,
+               nfe_settings: 3,
                remove: 2,
                update: 3,
                update_nfe_settings: 3

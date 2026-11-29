@@ -172,7 +172,7 @@ estimate["warnings"]          #=> [%{"code" => "...", "message" => "..."}]
 
 An NFC-e is the same call with `"type" => "nfce"` (the `"recipient"` is optional, `"payments"` and `"items"` are as above) and, to issue off-line, `"contingency" => "offline"`. A rejected note is fixed with `Invoices.resubmit/3` (same number) or given up with `discard/2`; `sync/2` asks the SEFAZ about a note by its key. Skipped numbers: `Invoices.number_gaps/3`, and `Invoices.create_inutilization/3` voids a range (it cannot be undone). The webhook events are `nfe.document.*`, `nfce.document.*`, `nfe.inutilization.*` and the contingency ones (see `CorvoNfse.Types.Webhook.events/0`).
 
-Look up a note by your own reference, of any type (`EXTERNAL_ID_AMBIGUOUS` with `error.details["matches"]` when more than one has it, `404` when none):
+Look up a note by your own reference, of any type (`EXTERNAL_ID_AMBIGUOUS` with `error.details`, a list of `%{"id", "type", "status", "createdAt"}` when more than one has it, `404` when none):
 
 ```elixir
 {:ok, invoice} = Invoices.get_by_external_id(client, "pedido-1042")
