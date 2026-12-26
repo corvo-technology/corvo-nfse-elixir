@@ -19,7 +19,10 @@ defmodule CorvoNfse.Resources.Imports do
   @type source :: {:file, Path.t()} | {:binary, binary()}
   @type start_option :: {:company_id, String.t()} | {:file_name, String.t()}
   @type rows_option ::
-          {:status, String.t()} | {:limit, pos_integer()} | {:cursor, String.t()}
+          {:status, String.t()}
+          | {:limit, pos_integer()}
+          | {:cursor, String.t()}
+          | Client.workspace_option()
 
   @doc """
   Uploads a spreadsheet as `multipart/form-data` (`POST /v1/imports`, answers `202`).
@@ -30,6 +33,8 @@ defmodule CorvoNfse.Resources.Imports do
   """
   @spec start(Client.t(), source(), [start_option()]) :: {:ok, map()} | {:error, Error.t()}
   def start(client, source, opts \\ []) do
+    client = Client.scope(client, opts)
+
     {bytes, default_name} = Multipart.read_source!(source, "import.csv")
     file_name = Keyword.get(opts, :file_name, default_name)
 
@@ -46,8 +51,11 @@ defmodule CorvoNfse.Resources.Imports do
   end
 
   @doc "Recent imports with their counters, newest first, at most 20 (`limit:` up to 20)."
-  @spec list(Client.t(), [{:limit, pos_integer()}]) :: {:ok, [map()]} | {:error, Error.t()}
+  @spec list(Client.t(), [{:limit, pos_integer()} | Client.workspace_option()]) ::
+          {:ok, [map()]} | {:error, Error.t()}
   def list(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, "/imports", query: [limit: Keyword.get(opts, :limit)])
   end
 
@@ -60,9 +68,11 @@ defmodule CorvoNfse.Resources.Imports do
 
   `send_email:` (boolean) sends the invoice e-mail to each customer. Without it, no body is sent.
   """
-  @spec emit(Client.t(), String.t(), [{:send_email, boolean()}]) ::
+  @spec emit(Client.t(), String.t(), [{:send_email, boolean()} | Client.workspace_option()]) ::
           {:ok, map()} | {:error, Error.t()}
   def emit(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     json =
       case Keyword.get(opts, :send_email) do
         nil -> []
@@ -76,6 +86,8 @@ defmodule CorvoNfse.Resources.Imports do
   @spec list_rows(Client.t(), String.t(), [rows_option()]) ::
           {:ok, Common.page()} | {:error, Error.t()}
   def list_rows(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, path(id) <> "/rows", rows_query(opts), :raw)
   end
 
@@ -83,6 +95,8 @@ defmodule CorvoNfse.Resources.Imports do
   @spec iterate_rows(Client.t(), String.t(), [rows_option()]) ::
           {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate_rows(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, path(id) <> "/rows", rows_query(opts), :raw)
   end
 

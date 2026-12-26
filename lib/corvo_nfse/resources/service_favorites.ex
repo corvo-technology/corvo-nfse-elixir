@@ -15,9 +15,11 @@ defmodule CorvoNfse.Resources.ServiceFavorites do
   Lists the favorites of a company. `kind:` is `"service"` (default) or
   `"product"` (the saved products of the NF-e and NFC-e).
   """
-  @spec list(Client.t(), String.t(), [{:kind, String.t()}]) ::
+  @spec list(Client.t(), String.t(), [{:kind, String.t()} | Client.workspace_option()]) ::
           {:ok, [map()]} | {:error, Error.t()}
   def list(client, company_id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, base(company_id), query: [kind: Keyword.get(opts, :kind)])
   end
 

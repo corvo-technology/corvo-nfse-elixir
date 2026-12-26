@@ -16,8 +16,12 @@ defmodule CorvoNfse.Resources.Webhooks.Deliveries do
           | {:status, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
+          | Client.workspace_option()
 
-  @type stats_option :: {:hours, pos_integer()} | {:environment, Webhook.environment()}
+  @type stats_option ::
+          {:hours, pos_integer()}
+          | {:environment, Webhook.environment()}
+          | Client.workspace_option()
 
   @doc """
   Lists delivery attempts (`GET /v1/webhooks/deliveries`).
@@ -28,6 +32,8 @@ defmodule CorvoNfse.Resources.Webhooks.Deliveries do
   """
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/webhooks/deliveries", list_query(opts), :raw)
   end
 
@@ -40,12 +46,16 @@ defmodule CorvoNfse.Resources.Webhooks.Deliveries do
   """
   @spec iterate(Client.t(), [list_option()]) :: {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/webhooks/deliveries", list_query(opts), :raw)
   end
 
   @doc "Delivery counters for the last `hours` (`GET /v1/webhooks/deliveries/stats`)."
   @spec stats(Client.t(), [stats_option()]) :: {:ok, map()} | {:error, Error.t()}
   def stats(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     query = [
       hours: Keyword.get(opts, :hours),
       environment: Keyword.get(opts, :environment)

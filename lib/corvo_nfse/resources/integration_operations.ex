@@ -8,9 +8,13 @@ defmodule CorvoNfse.Resources.IntegrationOperations do
   (`GET /v1/integrations/operations`). Options: `environment:` (`"test"` or
   `"live"`) and `limit:`.
   """
-  @spec list_pending(Client.t(), [{:environment, String.t()} | {:limit, pos_integer()}]) ::
+  @spec list_pending(Client.t(), [
+          {:environment, String.t()} | {:limit, pos_integer()} | Client.workspace_option()
+        ]) ::
           {:ok, [map()]} | {:error, Error.t()}
   def list_pending(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, "/integrations/operations",
       query: [environment: Keyword.get(opts, :environment), limit: Keyword.get(opts, :limit)]
     )

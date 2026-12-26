@@ -105,13 +105,42 @@ defmodule CorvoNfse.Types.Webhook do
   """
   @type delivery_stats :: %{optional(String.t()) => term()}
 
+  defmodule Event do
+    @moduledoc """
+    The envelope Corvo POSTs to your endpoint (`WebhookEvent`). Verify the
+    signature on the raw body first (`CorvoNfse.Webhooks.verify_signature/3`),
+    then decode it: the result is a map with these string keys.
+
+    `"workspaceId"` is the workspace where the event happened. It is always
+    sent; only events stored before contract 0.7.0 lack it. The webhooks of
+    your own workspace also receive the events of the workspaces that use your
+    plan.
+    """
+
+    defstruct [:id, :type, :environment, :workspaceId, :createdAt, :data]
+
+    @type t :: %__MODULE__{
+            id: String.t(),
+            type: String.t(),
+            environment: CorvoNfse.Types.Webhook.environment(),
+            workspaceId: String.t() | nil,
+            createdAt: String.t(),
+            data: map()
+          }
+  end
+
   defmodule Delivery do
-    @moduledoc "Wire shape of a webhook delivery attempt."
+    @moduledoc """
+    Wire shape of a webhook delivery attempt. `payload` is the event envelope
+    (see `CorvoNfse.Types.Webhook.Event`). `workspaceId` is present only on a
+    delivery to your webhooks for an event of a workspace that uses your plan.
+    """
 
     defstruct [
       :id,
       :tenantId,
       :webhookConfigId,
+      :workspaceId,
       :eventType,
       :environment,
       :url,
@@ -131,6 +160,7 @@ defmodule CorvoNfse.Types.Webhook do
             id: String.t(),
             tenantId: String.t(),
             webhookConfigId: String.t(),
+            workspaceId: String.t() | nil,
             eventType: String.t(),
             environment: CorvoNfse.Types.Webhook.environment(),
             url: String.t(),

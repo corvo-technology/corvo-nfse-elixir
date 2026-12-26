@@ -28,6 +28,7 @@ defmodule CorvoNfse.Resources.Invoices do
           | {:origin, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
+          | Client.workspace_option()
 
   @type inutilization_list_option ::
           {:type, String.t()}
@@ -35,11 +36,13 @@ defmodule CorvoNfse.Resources.Invoices do
           | {:status, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
+          | Client.workspace_option()
 
   @type option ::
           {:idempotency_key, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
+          | Client.workspace_option()
 
   @doc """
   Creates an invoice (`POST /v1/invoices`).
@@ -59,9 +62,13 @@ defmodule CorvoNfse.Resources.Invoices do
   the note only exists when the schedule runs. Follow it with
   `CorvoNfse.Resources.Schedules`.
   """
-  @spec create(Client.t(), Invoice.create_params(), [{:idempotency_key, String.t()}]) ::
+  @spec create(Client.t(), Invoice.create_params(), [
+          {:idempotency_key, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, Invoice.created()} | {:error, Error.t()}
   def create(client, params, opts \\ []) when is_map(params) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :post, "/invoices",
       json: params,
       idempotency_key: Keyword.get(opts, :idempotency_key)
@@ -139,6 +146,8 @@ defmodule CorvoNfse.Resources.Invoices do
   """
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/invoices", list_query(opts), :raw)
   end
 
@@ -151,12 +160,16 @@ defmodule CorvoNfse.Resources.Invoices do
   """
   @spec iterate(Client.t(), [list_option()]) :: {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/invoices", list_query(opts), :raw)
   end
 
   @doc "Lists an invoice's events (`GET /v1/invoices/:id/events`)."
   @spec events(Client.t(), String.t(), [option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def events(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     query = [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
 
     Transport.list(client, "/invoices/#{Transport.segment(id)}/events", query, :raw)
@@ -168,9 +181,11 @@ defmodule CorvoNfse.Resources.Invoices do
   `layout:` (`"80mm"` default, or `"a4"`) is the paper of an NFC-e cupom; NFS-e
   and NF-e ignore it.
   """
-  @spec pdf(Client.t(), String.t(), [{:layout, String.t()}]) ::
+  @spec pdf(Client.t(), String.t(), [{:layout, String.t()} | Client.workspace_option()]) ::
           {:ok, Invoice.download()} | {:error, Error.t()}
   def pdf(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request_raw(client, :get, "/invoices/#{Transport.segment(id)}/pdf",
       query: [layout: Keyword.get(opts, :layout)]
     )
@@ -209,9 +224,13 @@ defmodule CorvoNfse.Resources.Invoices do
   set. Call `get/2` later: `"cancelled"` when done, or back to `"authorized"`
   with `"lastErrorCode"` when the cancellation was rejected.
   """
-  @spec cancel(Client.t(), String.t(), Invoice.cancellation_reason(), [{:description, String.t()}]) ::
+  @spec cancel(Client.t(), String.t(), Invoice.cancellation_reason(), [
+          {:description, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, map()} | {:error, Error.t()}
   def cancel(client, id, reason, opts \\ []) do
+    client = Client.scope(client, opts)
+
     body =
       case Keyword.get(opts, :description) do
         nil -> %{"reason" => reason}
@@ -228,9 +247,13 @@ defmodule CorvoNfse.Resources.Invoices do
   to send to another address than the customer's. The response is
   `202 Accepted`.
   """
-  @spec send_email(Client.t(), String.t(), [{:idempotency_key, String.t()} | {:email, String.t()}]) ::
+  @spec send_email(Client.t(), String.t(), [
+          {:idempotency_key, String.t()} | {:email, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, map()} | {:error, Error.t()}
   def send_email(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     json =
       case Keyword.get(opts, :email) do
         nil -> []
@@ -254,9 +277,13 @@ defmodule CorvoNfse.Resources.Invoices do
   Pass `idempotency_key:` to send the `Idempotency-Key` header. A non-substitutable
   invoice fails with `ERROR_INVOICE_NOT_SUBSTITUTABLE`.
   """
-  @spec substitute(Client.t(), String.t(), map(), [{:idempotency_key, String.t()}]) ::
+  @spec substitute(Client.t(), String.t(), map(), [
+          {:idempotency_key, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, map()} | {:error, Error.t()}
   def substitute(client, id, params, opts \\ []) when is_map(params) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :post, "/invoices/#{Transport.segment(id)}/substitute",
       json: params,
       idempotency_key: Keyword.get(opts, :idempotency_key)
@@ -268,8 +295,11 @@ defmodule CorvoNfse.Resources.Invoices do
 
   `period:` is `"7d"` (default) or `"30d"`.
   """
-  @spec overview(Client.t(), [{:period, String.t()}]) :: {:ok, map()} | {:error, Error.t()}
+  @spec overview(Client.t(), [{:period, String.t()} | Client.workspace_option()]) ::
+          {:ok, map()} | {:error, Error.t()}
   def overview(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, "/invoices/overview",
       query: [period: Keyword.get(opts, :period)]
     )
@@ -296,9 +326,11 @@ defmodule CorvoNfse.Resources.Invoices do
   `{:ok, %{"valid" => true, "accessKeyPreview" => key}}`, or a `422` error with
   every problem in `details`. `include_xml: true` also returns the preview `"xml"`.
   """
-  @spec validate(Client.t(), map(), [{:include_xml, boolean()}]) ::
+  @spec validate(Client.t(), map(), [{:include_xml, boolean()} | Client.workspace_option()]) ::
           {:ok, map()} | {:error, Error.t()}
   def validate(client, params, opts \\ []) when is_map(params) do
+    client = Client.scope(client, opts)
+
     query =
       if Keyword.get(opts, :include_xml), do: [includeXml: "true"], else: []
 
@@ -379,6 +411,8 @@ defmodule CorvoNfse.Resources.Invoices do
   @spec list_inutilizations(Client.t(), [inutilization_list_option()]) ::
           {:ok, Common.page()} | {:error, Error.t()}
   def list_inutilizations(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/invoices/inutilizations", inutilization_query(opts), :raw)
   end
 
@@ -386,6 +420,8 @@ defmodule CorvoNfse.Resources.Invoices do
   @spec iterate_inutilizations(Client.t(), [inutilization_list_option()]) ::
           {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate_inutilizations(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/invoices/inutilizations", inutilization_query(opts), :raw)
   end
 
@@ -398,9 +434,13 @@ defmodule CorvoNfse.Resources.Invoices do
   characters). It cannot be undone. Pass `idempotency_key:` to send the
   `Idempotency-Key` header.
   """
-  @spec create_inutilization(Client.t(), map(), [{:idempotency_key, String.t()}]) ::
+  @spec create_inutilization(Client.t(), map(), [
+          {:idempotency_key, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, map()} | {:error, Error.t()}
   def create_inutilization(client, params, opts \\ []) when is_map(params) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :post, "/invoices/inutilizations",
       json: params,
       idempotency_key: Keyword.get(opts, :idempotency_key)
@@ -412,9 +452,13 @@ defmodule CorvoNfse.Resources.Invoices do
   NFC-e numbering: `type` is `"nfe"` or `"nfce"`; `company_id:` filters.
   Each gap is `%{"companyId", "series", "start", "end"}` (inclusive).
   """
-  @spec number_gaps(Client.t(), String.t(), [{:company_id, String.t()}]) ::
+  @spec number_gaps(Client.t(), String.t(), [
+          {:company_id, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, [map()]} | {:error, Error.t()}
   def number_gaps(client, type, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, "/invoices/number-gaps",
       query: [type: type, companyId: Keyword.get(opts, :company_id)]
     )

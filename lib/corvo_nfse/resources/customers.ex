@@ -16,7 +16,10 @@ defmodule CorvoNfse.Resources.Customers do
   alias CorvoNfse.Types.Common
 
   @type search_option ::
-          {:search, String.t()} | {:limit, pos_integer()} | {:cursor, String.t()}
+          {:search, String.t()}
+          | {:limit, pos_integer()}
+          | {:cursor, String.t()}
+          | Client.workspace_option()
 
   @doc """
   Lists saved customers, most recently used first (`GET /v1/customers`).
@@ -25,12 +28,16 @@ defmodule CorvoNfse.Resources.Customers do
   """
   @spec search(Client.t(), [search_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def search(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/customers", search_query(opts), :raw)
   end
 
   @doc "Lazily iterates every saved customer across pages (first page eager, see `CorvoNfse.Transport.paginate/4`)."
   @spec iterate(Client.t(), [search_option()]) :: {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/customers", search_query(opts), :raw)
   end
 

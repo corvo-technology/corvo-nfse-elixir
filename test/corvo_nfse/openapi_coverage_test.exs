@@ -39,7 +39,8 @@ defmodule CorvoNfse.OpenapiCoverageTest do
     ServiceFavorites,
     ServiceTaxProfiles,
     Settings,
-    Webhooks
+    Webhooks,
+    Workspaces
   }
 
   alias CorvoNfse.Resources.Webhooks.Deliveries
@@ -212,7 +213,13 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       "webhooks_test" => &Webhooks.test(&1, "w1"),
       "webhookDeliveries_list" => &Deliveries.list/1,
       "webhookDeliveries_retry" => &Deliveries.retry(&1, "d1"),
-      "webhookDeliveries_stats" => &Deliveries.stats/1
+      "webhookDeliveries_stats" => &Deliveries.stats/1,
+      "workspaces_create" =>
+        &Workspaces.create(&1, %{"name" => "Loja Exemplo"}, idempotency_key: "k"),
+      "workspaces_list" => &Workspaces.list/1,
+      "workspaces_get" => &Workspaces.get(&1, "w1"),
+      "workspaces_update" => &Workspaces.update(&1, "w1", %{"monthlyLimit" => nil}),
+      "workspaces_usage" => &Workspaces.usage/1
     }
 
   @contract_operations (for {path, item} <- @contract["paths"],
@@ -221,9 +228,9 @@ defmodule CorvoNfse.OpenapiCoverageTest do
                           {op["operationId"], String.upcase(method), path, op}
                         end)
 
-  test "the vendored contract is 0.6.0 with 123 operations" do
-    assert @contract["info"]["version"] == "0.6.0"
-    assert length(@contract_operations) == 123
+  test "the vendored contract is 0.7.0 with 128 operations" do
+    assert @contract["info"]["version"] == "0.7.0"
+    assert length(@contract_operations) == 128
   end
 
   test "every operationId of the contract is implemented, and nothing else is mapped" do
@@ -265,6 +272,27 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       assert_query(query, @op)
       assert_idempotency(request, @op)
       assert_body(request, @op)
+    end
+  end
+
+  @workspace_id "11111111-1111-4111-8111-111111111111"
+
+  for {operation_id, _method, _path, op} <- @contract_operations do
+    @operation_id operation_id
+    @op op
+    @accepts_workspace Enum.any?(
+                         Map.get(op, "parameters", []),
+                         &(&1["$ref"] == "#/components/parameters/CorvoWorkspace")
+                       )
+
+    test "#{operation_id} sends Corvo-Workspace only when the contract lists it" do
+      call = Map.fetch!(operations(), @operation_id)
+      expect_request(canned_response(@op))
+
+      assert {:ok, _result} = call.(client(workspace_id: @workspace_id))
+
+      sent = for {"corvo-workspace", value} <- assert_request().headers, do: value
+      assert sent == if(@accepts_workspace, do: [@workspace_id], else: [])
     end
   end
 
@@ -336,7 +364,8 @@ defmodule CorvoNfse.OpenapiCoverageTest do
             status: "failed"
           ] ++ page
         ),
-      "webhookDeliveries_stats" => &Deliveries.stats(&1, hours: 48, environment: "test")
+      "webhookDeliveries_stats" => &Deliveries.stats(&1, hours: 48, environment: "test"),
+      "workspaces_list" => &Workspaces.list(&1, [external_id: "e"] ++ page)
     }
   end
 
@@ -357,6 +386,50 @@ defmodule CorvoNfse.OpenapiCoverageTest do
 
       assert Enum.sort(Map.keys(URI.decode_query(query))) == Enum.sort(declared)
     end
+  end
+
+  test "every SDK function that takes opts accepts workspace_id:" do
+    for {module, name, arity} <- functions_with_opts() do
+      args = List.duplicate("x", arity - 2)
+      args = Map.get(special_args(), {module, name}, args)
+      expect_request({:ok, %{status: 500, headers: [], body: ""}})
+
+      apply(module, name, [client()] ++ args ++ [[workspace_id: @workspace_id]])
+
+      assert {"corvo-workspace", @workspace_id} in assert_request().headers,
+             "#{inspect(module)}.#{name}/#{arity} ignored workspace_id:"
+    end
+  end
+
+  # Every resource function whose last argument is a keyword of options and
+  # whose route accepts the header.
+  defp functions_with_opts do
+    {:ok, modules} = :application.get_key(:corvo_nfse, :modules)
+
+    for module <- modules,
+        String.starts_with?(inspect(module), "CorvoNfse.Resources."),
+        module not in [Plans, Workspaces],
+        {:docs_v1, _, _, _, _, _, docs} = Code.fetch_docs(module),
+        {{:function, name, arity}, _, [signature | _], _, _} <- docs,
+        String.contains?(signature, "opts \\\\ []") do
+      {module, name, arity}
+    end
+  end
+
+  defp special_args do
+    file = {:binary, "bytes"}
+
+    %{
+      {Certificates, :upload} => ["c1", file, "secret"],
+      {Certificates, :upload_office} => [file, "secret"],
+      {Certificates, :replace_office} => ["k1", file, "secret"],
+      {Companies, :create_batch} => [[]],
+      {Imports, :start} => [file],
+      {Invoices, :create} => [%{}],
+      {Invoices, :substitute} => ["i1", %{}],
+      {Invoices, :validate} => [%{}],
+      {Invoices, :create_inutilization} => [%{}]
+    }
   end
 
   defp path_matches?(actual, template) do

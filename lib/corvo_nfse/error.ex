@@ -8,6 +8,11 @@ defmodule CorvoNfse.Error do
     * `:code` - stable machine-readable code (`"ERROR_VALIDATION"`,
       `"http_500"`, `"network_error"`, `"timeout"`, `"invalid_json"`).
       The list of codes grows: match the ones you handle and keep a catch-all.
+      Workspaces add `ERROR_WORKSPACE_NOT_FOUND`, `ERROR_WORKSPACE_KEY_NOT_ALLOWED`,
+      `ERROR_WORKSPACE_HEADER_NOT_ALLOWED`, `ERROR_WORKSPACE_PLAN_REQUIRED`,
+      `ERROR_WORKSPACE_PLAN_SHARED`, `ERROR_WORKSPACE_LIMIT_REACHED`,
+      `ERROR_WORKSPACE_EXTERNAL_ID_TAKEN`, `ERROR_WORKSPACE_PENDING_DELETION`,
+      `ERROR_WORKSPACE_SHARING_UNAVAILABLE` and `ERROR_ACCOUNT_DELETION_PENDING`.
     * `:message` - human-readable message.
     * `:details` - list of `%{"field" => ..., "code" => ..., "message" => ...}`
       maps for body validation failures (passed through unchanged).

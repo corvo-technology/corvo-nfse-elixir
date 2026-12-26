@@ -22,9 +22,13 @@ defmodule CorvoNfse.Resources.InvoicePackage do
   `include:` is `"xml"`, `"pdf"` or `"xml,pdf"` (default: both). A list such as
   `["xml", "pdf"]` is joined with commas.
   """
-  @spec download(Client.t(), String.t(), String.t(), [{:include, String.t() | [String.t()]}]) ::
+  @spec download(Client.t(), String.t(), String.t(), [
+          {:include, String.t() | [String.t()]} | Client.workspace_option()
+        ]) ::
           {:ok, Invoice.download()} | {:error, Error.t()}
   def download(client, company_id, month, opts \\ []) do
+    client = Client.scope(client, opts)
+
     include =
       case Keyword.get(opts, :include) do
         parts when is_list(parts) -> Enum.join(parts, ",")

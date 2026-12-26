@@ -4,9 +4,11 @@ defmodule CorvoNfse.Resources.ServiceTaxProfiles do
   alias CorvoNfse.{Client, Error, Transport}
 
   @doc "Lists the profiles effective on `date:` (`YYYY-MM-DD`, default today)."
-  @spec list(Client.t(), String.t(), [{:date, String.t()}]) ::
+  @spec list(Client.t(), String.t(), [{:date, String.t()} | Client.workspace_option()]) ::
           {:ok, [map()]} | {:error, Error.t()}
   def list(client, company_id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, base(company_id), query: [date: Keyword.get(opts, :date)])
   end
 

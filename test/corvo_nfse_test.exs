@@ -4,7 +4,7 @@ defmodule CorvoNfseTest do
   alias CorvoNfse.Types.Webhook
 
   test "exposes the package version" do
-    assert CorvoNfse.version() == "0.6.0"
+    assert CorvoNfse.version() == "0.7.0"
   end
 
   test "new/1 builds a configured client" do

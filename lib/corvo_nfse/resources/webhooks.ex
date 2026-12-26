@@ -13,11 +13,13 @@ defmodule CorvoNfse.Resources.Webhooks do
   alias CorvoNfse.{Client, Error, Transport}
   alias CorvoNfse.Types.{Common, Webhook}
 
-  @type list_option :: {:limit, pos_integer()} | {:cursor, String.t()}
+  @type list_option :: {:limit, pos_integer()} | {:cursor, String.t()} | Client.workspace_option()
 
   @doc "Lists webhook configs (`GET /v1/webhooks`)."
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     query = [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
     Transport.list(client, "/webhooks", query, :raw)
   end

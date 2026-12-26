@@ -9,7 +9,7 @@ defmodule CorvoNfse.Resources.Credits do
   alias CorvoNfse.{Client, Error, Transport}
   alias CorvoNfse.Types.Common
 
-  @type list_option :: {:limit, pos_integer()} | {:cursor, String.t()}
+  @type list_option :: {:limit, pos_integer()} | {:cursor, String.t()} | Client.workspace_option()
 
   @doc """
   Reads the credit balance (`GET /v1/credits`).
@@ -31,6 +31,8 @@ defmodule CorvoNfse.Resources.Credits do
   """
   @spec plans(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def plans(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/credits/plans", list_query(opts), :raw)
   end
 
@@ -48,6 +50,8 @@ defmodule CorvoNfse.Resources.Credits do
   @doc "Lists credit transactions (`GET /v1/credits/history`)."
   @spec history(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def history(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/credits/history", list_query(opts), :raw)
   end
 
@@ -62,6 +66,8 @@ defmodule CorvoNfse.Resources.Credits do
   @spec iterate_history(Client.t(), [list_option()]) ::
           {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate_history(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/credits/history", list_query(opts), :raw)
   end
 
