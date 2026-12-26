@@ -236,7 +236,13 @@ workspace_id = workspace["id"]
 
 # 3. issue an invoice for it: register the company in the workspace (and its certificate), then issue
 padaria = Client.with_workspace(client, workspace_id)
-{:ok, company} = Companies.create(padaria, %{"taxId" => "11222333000181", "taxRegime" => "MEI", "cityCode" => "3550308"})
+{:ok, company} =
+  Companies.create(padaria, %{
+    "legalName" => "Padaria Exemplo Ltda",
+    "taxId" => "11222333000181",
+    "taxRegime" => "MEI",
+    "municipalityCode" => "3550308"
+  })
 
 {:ok, invoice} =
   Invoices.create(padaria, %{
