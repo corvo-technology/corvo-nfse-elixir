@@ -2,6 +2,28 @@
 
 All notable changes to `corvo_nfse` are documented here.
 
+## 0.7.0
+
+Follows the public API contract 0.7.0 (`spec/openapi.json`): **workspaces**; all 128 operations are
+covered (5 new). No public function was removed or renamed and no arity changed. Release it only after
+the API with contract 0.7.0 is live.
+
+### Added
+
+- `CorvoNfse.Resources.Workspaces`: `create/3`, `list/2`, `iterate/2`, `get/2`, `update/3` and `usage/1`.
+- The optional `Corvo-Workspace` header: `workspace_id:` on `CorvoNfse.new/1`, `Client.with_workspace/2`,
+  and `workspace_id:` in the `opts` of the resource functions that have them. Never sent to
+  `/workspaces*`, `/plans*` or `/health*`. Without it, requests are as before.
+- Types: `Types.Workspace` (with `UsageReport` and `UsageRow`) and `Types.Webhook.Event`; `workspaceId` on
+  webhook events and deliveries; `shared` and the `workspace_limit_reached` reason on the quota status;
+  the `"shared"` credit transaction source.
+- New error codes, as open strings in `error.code`: `ERROR_WORKSPACE_*` and `ERROR_ACCOUNT_DELETION_PENDING`.
+
+### Changed
+
+- `Client.t()` has a new `workspace_id` field (`nil` by default).
+- `Types.Webhook.Delivery` and `Types.Billing.QuotaStatus` have new fields (`workspaceId`, `shared`).
+
 ## 0.6.0
 
 Follows the public API contract 0.6.0 (`spec/openapi.json`, including what is listed as unreleased

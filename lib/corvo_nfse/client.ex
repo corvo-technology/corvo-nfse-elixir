@@ -26,6 +26,24 @@ defmodule CorvoNfse.Client do
     * `:finch` - Finch pool name, defaults to `CorvoNfse.Finch` (started with
       the application).
     * `:http` - HTTP adapter module, defaults to `CorvoNfse.HTTP.Finch`.
+    * `:workspace_id` - id of a workspace that uses your plan (see
+      `CorvoNfse.Resources.Workspaces`), sent as the `Corvo-Workspace` header.
+      Defaults to `nil`: no header, the workspace of the key is used.
+
+  ## Workspaces
+
+  Set `:workspace_id` on the client to use it in every call, or bind a copy of
+  the client to one workspace with `with_workspace/2`, also for a single call:
+
+      CorvoNfse.Resources.Invoices.get(Client.with_workspace(client, id), invoice_id)
+
+  Functions that take `opts` also accept `workspace_id:`, which wins over the
+  client's (`nil` keeps the client's; use `with_workspace(client, nil)` to
+  drop it).
+
+  The header is never sent to `/workspaces*`, `/plans*` or `/health*`, which do
+  not accept it. Sending it needs a `full_access` key; an id that is not yours,
+  or a resource of another workspace, answers `404`.
 
   Construction problems (missing API key, invalid base URL) raise
   `ArgumentError`; API, network and timeout failures are never raised - they
@@ -46,7 +64,8 @@ defmodule CorvoNfse.Client do
     :receive_timeout,
     :allow_insecure_http,
     :finch,
-    :http
+    :http,
+    :workspace_id
   ]
 
   @type t :: %__MODULE__{
@@ -56,8 +75,12 @@ defmodule CorvoNfse.Client do
           receive_timeout: pos_integer(),
           allow_insecure_http: boolean(),
           finch: atom(),
-          http: module()
+          http: module(),
+          workspace_id: String.t() | nil
         }
+
+  @typedoc "Per-call workspace, accepted by the resource functions that take `opts`."
+  @type workspace_option :: {:workspace_id, String.t() | nil}
 
   @typedoc "Accepted options for `new/1`."
   @type option ::
@@ -68,6 +91,7 @@ defmodule CorvoNfse.Client do
           | {:allow_insecure_http, boolean()}
           | {:finch, atom()}
           | {:http, module()}
+          | workspace_option()
 
   @doc """
   Builds a client from options with environment fallbacks.
@@ -91,8 +115,41 @@ defmodule CorvoNfse.Client do
       receive_timeout: receive_timeout,
       allow_insecure_http: allow_insecure_http,
       finch: Keyword.get(opts, :finch) || CorvoNfse.Finch,
-      http: Keyword.get(opts, :http) || HTTP.Finch
+      http: Keyword.get(opts, :http) || HTTP.Finch,
+      workspace_id: validate_workspace_id!(Keyword.get(opts, :workspace_id))
     }
+  end
+
+  @doc """
+  Returns a copy of the client bound to one workspace: every call made with it
+  sends `Corvo-Workspace: <workspace_id>` (except on the routes that do not
+  accept it). `nil` removes the binding. The original client is unchanged.
+
+  Raises `ArgumentError` for anything but a non-empty string or `nil`.
+  """
+  @spec with_workspace(t(), String.t() | nil) :: t()
+  def with_workspace(%__MODULE__{} = client, workspace_id) do
+    %{client | workspace_id: validate_workspace_id!(workspace_id)}
+  end
+
+  @doc false
+  # Applies the `workspace_id:` request option over the client's default.
+  @spec scope(t(), keyword()) :: t()
+  def scope(%__MODULE__{} = client, opts) do
+    case Keyword.get(opts, :workspace_id) do
+      nil -> client
+      workspace_id -> with_workspace(client, workspace_id)
+    end
+  end
+
+  # An empty id is refused: dropping the header would silently act on the
+  # key's own workspace.
+  defp validate_workspace_id!(nil), do: nil
+  defp validate_workspace_id!(id) when is_binary(id) and id != "", do: id
+
+  defp validate_workspace_id!(other) do
+    raise ArgumentError,
+          "CorvoNfse: workspace_id must be a non-empty string or nil, got: #{inspect(other)}"
   end
 
   defp fetch_api_key!(opts) do

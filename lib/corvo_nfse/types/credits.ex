@@ -69,7 +69,9 @@ defmodule CorvoNfse.Types.Credits do
   defmodule Transaction do
     @moduledoc """
     Wire shape of an entry of `GET /credits/history`. `amount` is in credits
-    (not BRL); fields ending in `Cents` are in centavos.
+    (not BRL); fields ending in `Cents` are in centavos. `source` is an open
+    string; `"shared"` is a note spent by a workspace that uses another one's
+    plan.
     """
 
     defstruct [

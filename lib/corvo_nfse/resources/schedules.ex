@@ -17,19 +17,27 @@ defmodule CorvoNfse.Resources.Schedules do
           | {:type, String.t()}
           | {:limit, pos_integer()}
           | {:cursor, String.t()}
+          | Client.workspace_option()
 
   @type page_option ::
-          {:limit, pos_integer()} | {:cursor, String.t()} | {:type, String.t()}
+          {:limit, pos_integer()}
+          | {:cursor, String.t()}
+          | {:type, String.t()}
+          | Client.workspace_option()
 
   @doc "Lists schedules (`GET /v1/schedules`); `status:` is `active`, `paused`, `completed` or `cancelled`; `type:` is `nfse` (default) or `nfe`."
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/schedules", list_query(opts), :raw)
   end
 
   @doc "Lazily iterates every schedule across pages."
   @spec iterate(Client.t(), [list_option()]) :: {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/schedules", list_query(opts), :raw)
   end
 
@@ -62,6 +70,8 @@ defmodule CorvoNfse.Resources.Schedules do
   @spec list_runs(Client.t(), String.t(), [page_option()]) ::
           {:ok, Common.page()} | {:error, Error.t()}
   def list_runs(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, path(id) <> "/runs", page_query(opts), :raw)
   end
 
@@ -69,6 +79,8 @@ defmodule CorvoNfse.Resources.Schedules do
   @spec iterate_runs(Client.t(), String.t(), [page_option()]) ::
           {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate_runs(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, path(id) <> "/runs", page_query(opts), :raw)
   end
 

@@ -49,7 +49,8 @@ defmodule CorvoNfse.Types.Billing do
       :maxActiveCompanies,
       :periodStart,
       :periodEnd,
-      :reason
+      :reason,
+      :shared
     ]
 
     @type t :: %__MODULE__{
@@ -65,8 +66,10 @@ defmodule CorvoNfse.Types.Billing do
             periodStart: String.t() | nil,
             periodEnd: String.t() | nil,
             # set when canEmit is false: no_credits, daily_limit_exceeded,
-            # company_limit_exceeded or plan_blocked
-            reason: String.t() | nil
+            # company_limit_exceeded, plan_blocked or workspace_limit_reached
+            reason: String.t() | nil,
+            # true when the workspace spends the notes of another workspace
+            shared: boolean() | nil
           }
   end
 

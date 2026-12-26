@@ -8,14 +8,14 @@ Elixir SDK for the [Corvo](https://corvo.tech) NFS-e API. Register companies, ca
 - **Webhook verification in one call.** HMAC-SHA256 against the raw body, constant-time.
 - The wire format is passed through unchanged: responses are plain maps with string keys, exactly as the server sent them. Library only, no CLI.
 
-Covers the 123 operations of the public API contract 0.6.0 (NFS-e, NF-e and NFC-e) (<https://corvo.tech/openapi.json>). Full API reference: <https://corvo.tech/en/docs>.
+Covers the 128 operations of the public API contract 0.7.0 (NFS-e, NF-e, NFC-e and workspaces) (<https://corvo.tech/openapi.json>). Full API reference: <https://corvo.tech/en/docs>.
 
 ## Installation
 
 ```elixir
 def deps do
   [
-    {:corvo_nfse, "~> 0.6.0"}
+    {:corvo_nfse, "~> 0.7.0"}
   ]
 end
 ```
@@ -219,6 +219,41 @@ limit["status"]   #=> "ok" | "near" | "exceeded" | "tolerance_exceeded"
 
 A note that passes the limit is still issued; the answer carries `"warnings"` (`MEI_LIMIT_EXCEEDED` or `MEI_LIMIT_TOLERANCE_EXCEEDED`).
 
+### Workspaces (one for each of your clients)
+
+A workspace keeps its own companies, notes, customers and webhooks, and uses your plan. It needs a `full_access` key and an **active paid plan**, with a test key too.
+
+```elixir
+alias CorvoNfse.Client
+alias CorvoNfse.Resources.{Companies, Invoices, Workspaces}
+
+# 1. create a workspace for a client (no API key is created, keep using yours)
+{:ok, workspace} =
+  Workspaces.create(client, %{"name" => "Padaria Exemplo", "externalId" => "cliente-42", "monthlyLimit" => 100})
+
+# 2. store its id with your client record
+workspace_id = workspace["id"]
+
+# 3. issue an invoice for it: register the company in the workspace (and its certificate), then issue
+padaria = Client.with_workspace(client, workspace_id)
+{:ok, company} = Companies.create(padaria, %{"taxId" => "11222333000181", "taxRegime" => "MEI", "cityCode" => "3550308"})
+
+{:ok, invoice} =
+  Invoices.create(padaria, %{
+    "companyId" => company["id"],
+    "customer" => %{"taxId" => "52998224725", "name" => "Cliente Exemplo"},
+    "service" => %{"description" => "Consultoria"},
+    "amount" => 150.5,
+    "competenceDate" => "2026-12-25"
+  }, idempotency_key: "pedido-1001")
+
+# 4. read the usage of the plan and of each workspace
+{:ok, usage} = Workspaces.usage(client)
+for row <- usage["workspaces"], do: IO.puts("#{row["name"]}: #{row["used"]}")
+```
+
+The workspace can be chosen on the client (`CorvoNfse.new(workspace_id: id)`), with `Client.with_workspace/2` (a new client struct, also for a single call) or with `workspace_id:` in the `opts` of the functions that take them. Without it the workspace of the key is used. Asking in one workspace for something of another answers **404**; errors such as `ERROR_WORKSPACE_PLAN_REQUIRED` come back in `error.code`. To change one, `Workspaces.update/3`: an absent key is unchanged, `%{"monthlyLimit" => nil}` removes the limit. Webhook events carry `"workspaceId"`.
+
 ### Office mode (an accountant issues for many companies)
 
 Off by default, and only where the installation offers it (`"proxyModeAvailable"`). One office certificate, plus the power of attorney each company grants.
@@ -404,6 +439,7 @@ end
 |---|---|
 | `CorvoNfse.Resources.Companies` | `create`, `create_batch`, `list`, `iterate`, `get`, `update`, `remove`, `nfe_settings`, `update_nfe_settings` |
 | `CorvoNfse.Resources.Certificates` | `upload`, `list`, `remove`, `upload_office`, `list_office`, `replace_office`, `remove_office` |
+| `CorvoNfse.Resources.Workspaces` | `create`, `list`, `iterate`, `get`, `update`, `usage` |
 | `CorvoNfse.Resources.Settings` | `get`, `update` |
 | `CorvoNfse.Resources.MeiLimit` | `get`, `set_manual_revenue` |
 | `CorvoNfse.Resources.NfeMarketplaces` | `list`, `save`, `remove` |

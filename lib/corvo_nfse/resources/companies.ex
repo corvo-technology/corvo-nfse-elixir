@@ -13,7 +13,10 @@ defmodule CorvoNfse.Resources.Companies do
   alias CorvoNfse.Types.{Common, Company}
 
   @type list_option ::
-          {:limit, pos_integer()} | {:cursor, String.t()} | {:proxy_status, String.t()}
+          {:limit, pos_integer()}
+          | {:cursor, String.t()}
+          | {:proxy_status, String.t()}
+          | Client.workspace_option()
 
   @doc "Creates a company (`POST /v1/companies`)."
   @spec create(Client.t(), Company.create_params()) :: {:ok, map()} | {:error, Error.t()}
@@ -33,9 +36,13 @@ defmodule CorvoNfse.Resources.Companies do
   entry per item, in order: a failed row does not fail the call. See
   `t:CorvoNfse.Types.Company.batch_result/0`.
   """
-  @spec create_batch(Client.t(), [Company.batch_item()], [{:certificate_id, String.t()}]) ::
+  @spec create_batch(Client.t(), [Company.batch_item()], [
+          {:certificate_id, String.t()} | Client.workspace_option()
+        ]) ::
           {:ok, Company.batch_result()} | {:error, Error.t()}
   def create_batch(client, items, opts \\ []) when is_list(items) do
+    client = Client.scope(client, opts)
+
     body =
       case Keyword.get(opts, :certificate_id) do
         nil -> %{"items" => items}
@@ -56,6 +63,8 @@ defmodule CorvoNfse.Resources.Companies do
   """
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.list(client, "/companies", list_query(opts), :raw)
   end
 
@@ -68,6 +77,8 @@ defmodule CorvoNfse.Resources.Companies do
   """
   @spec iterate(Client.t(), [list_option()]) :: {:ok, Enumerable.t()} | {:error, Error.t()}
   def iterate(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.paginate(client, "/companies", list_query(opts), :raw)
   end
 
@@ -102,6 +113,8 @@ defmodule CorvoNfse.Resources.Companies do
   """
   @spec nfe_settings(Client.t(), String.t(), keyword()) :: {:ok, map()} | {:error, Error.t()}
   def nfe_settings(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, "/companies/#{Transport.segment(id)}/nfe-settings",
       query: [check: Keyword.get(opts, :check)]
     )

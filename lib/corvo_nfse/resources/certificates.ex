@@ -12,7 +12,9 @@ defmodule CorvoNfse.Resources.Certificates do
   alias CorvoNfse.Types.{Certificate, Common}
 
   @type list_option :: {:limit, pos_integer()} | {:cursor, String.t()}
-  @type upload_option :: {:file_name, String.t()}
+  @type upload_option ::
+          {:file_name, String.t()}
+          | Client.workspace_option()
 
   @doc """
   Uploads a certificate as `multipart/form-data` (`POST
@@ -25,6 +27,8 @@ defmodule CorvoNfse.Resources.Certificates do
           {:ok, map()} | {:error, Error.t()}
   def upload(client, company_id, source, password, opts \\ [])
       when is_binary(password) do
+    client = Client.scope(client, opts)
+
     path = "/companies/#{Transport.segment(company_id)}/certificates"
     post_certificate(client, path, source, password, opts)
   end
@@ -33,6 +37,8 @@ defmodule CorvoNfse.Resources.Certificates do
   @spec list(Client.t(), String.t(), [list_option()]) ::
           {:ok, Common.page()} | {:error, Error.t()}
   def list(client, company_id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     query = [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
 
     Transport.list(
@@ -49,6 +55,8 @@ defmodule CorvoNfse.Resources.Certificates do
   """
   @spec list_office(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list_office(client, opts \\ []) do
+    client = Client.scope(client, opts)
+
     query = [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
     Transport.list(client, "/certificates", query, :raw)
   end
@@ -65,6 +73,8 @@ defmodule CorvoNfse.Resources.Certificates do
   @spec upload_office(Client.t(), Certificate.upload_source(), String.t(), [upload_option()]) ::
           {:ok, map()} | {:error, Error.t()}
   def upload_office(client, source, password, opts \\ []) when is_binary(password) do
+    client = Client.scope(client, opts)
+
     post_certificate(client, "/certificates", source, password, opts)
   end
 
@@ -82,6 +92,8 @@ defmodule CorvoNfse.Resources.Certificates do
           [upload_option()]
         ) :: {:ok, map()} | {:error, Error.t()}
   def replace_office(client, id, source, password, opts \\ []) when is_binary(password) do
+    client = Client.scope(client, opts)
+
     path = "/certificates/#{Transport.segment(id)}/replace"
     post_certificate(client, path, source, password, opts)
   end

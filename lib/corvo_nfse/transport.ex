@@ -3,7 +3,8 @@ defmodule CorvoNfse.Transport do
   HTTP plumbing shared by every resource module.
 
   Builds the URL (`base_url <> "/" <> prefix <> path`), sets the `X-API-Key`
-  header, performs the request through the client's `CorvoNfse.HTTP` adapter,
+  header (and `Corvo-Workspace` when the client is bound to a workspace and the
+  route accepts it), performs the request through the client's `CorvoNfse.HTTP` adapter,
   decodes JSON, unwraps the Corvo response envelope and maps every failure
   onto `CorvoNfse.Error`.
 
@@ -27,6 +28,9 @@ defmodule CorvoNfse.Transport do
   alias CorvoNfse.{Client, Error}
 
   @user_agent "corvo-nfse-elixir/" <> Mix.Project.config()[:version]
+
+  # Routes whose contract does not list `Corvo-Workspace` (the API answers 400).
+  @unscoped_routes ["/workspaces", "/plans", "/health"]
 
   @type unwrap :: :data | :none
   @type item_mode :: :raw
@@ -154,7 +158,7 @@ defmodule CorvoNfse.Transport do
     request = %{
       method: method,
       url: build_url(client, path, Keyword.get(opts, :query)),
-      headers: build_headers(client.api_key, opts),
+      headers: build_headers(client.api_key, opts) ++ workspace_headers(client, path),
       body: build_body(opts),
       receive_timeout: client.receive_timeout,
       finch: client.finch
@@ -234,6 +238,16 @@ defmodule CorvoNfse.Transport do
     case Keyword.get(opts, :idempotency_key) do
       key when is_binary(key) and key != "" -> [{"idempotency-key", key} | headers]
       _ -> headers
+    end
+  end
+
+  defp workspace_headers(%Client{workspace_id: nil}, _path), do: []
+
+  defp workspace_headers(%Client{workspace_id: workspace_id}, path) do
+    if Enum.any?(@unscoped_routes, &(path == &1 or String.starts_with?(path, &1 <> "/"))) do
+      []
+    else
+      [{"corvo-workspace", workspace_id}]
     end
   end
 

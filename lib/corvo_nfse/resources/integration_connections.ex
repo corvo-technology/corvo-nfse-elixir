@@ -16,7 +16,9 @@ defmodule CorvoNfse.Resources.IntegrationConnections do
 
   alias CorvoNfse.{Client, Error, Transport}
 
-  @type limit_option :: {:limit, pos_integer()}
+  @type limit_option ::
+          {:limit, pos_integer()}
+          | Client.workspace_option()
 
   @doc "Lists connections."
   @spec list(Client.t()) :: {:ok, [map()]} | {:error, Error.t()}
@@ -71,6 +73,8 @@ defmodule CorvoNfse.Resources.IntegrationConnections do
   @spec list_events(Client.t(), String.t(), [limit_option()]) ::
           {:ok, [map()]} | {:error, Error.t()}
   def list_events(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, path(id) <> "/events",
       query: [limit: Keyword.get(opts, :limit)]
     )
@@ -80,6 +84,8 @@ defmodule CorvoNfse.Resources.IntegrationConnections do
   @spec list_operations(Client.t(), String.t(), [limit_option()]) ::
           {:ok, [map()]} | {:error, Error.t()}
   def list_operations(client, id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, path(id) <> "/operations",
       query: [limit: Keyword.get(opts, :limit)]
     )

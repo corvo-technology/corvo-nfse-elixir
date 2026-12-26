@@ -15,9 +15,11 @@ defmodule CorvoNfse.Resources.MeiLimit do
   Reads how much of the limit was used (`GET /v1/companies/:id/mei-limit`).
   `year:` defaults to the current year.
   """
-  @spec get(Client.t(), String.t(), [{:year, pos_integer()}]) ::
+  @spec get(Client.t(), String.t(), [{:year, pos_integer()} | Client.workspace_option()]) ::
           {:ok, map()} | {:error, Error.t()}
   def get(client, company_id, opts \\ []) do
+    client = Client.scope(client, opts)
+
     Transport.request(client, :get, path(company_id), query: [year: Keyword.get(opts, :year)])
   end
 
