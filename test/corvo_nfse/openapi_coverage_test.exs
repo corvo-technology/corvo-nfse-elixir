@@ -32,10 +32,13 @@ defmodule CorvoNfse.OpenapiCoverageTest do
     Integrations,
     InvoicePackage,
     Invoices,
+    MeiLimit,
+    NfeMarketplaces,
     Plans,
     Schedules,
     ServiceFavorites,
     ServiceTaxProfiles,
+    Settings,
     Webhooks
   }
 
@@ -62,6 +65,25 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       "companies_getNfeSettings" => &Companies.nfe_settings(&1, "c1"),
       "companies_updateNfeSettings" =>
         &Companies.update_nfe_settings(&1, "c1", %{"defaultCsosn" => "102"}),
+      "companies_createBatch" => &Companies.create_batch(&1, [%{"cnpj" => "11222333000181"}]),
+      "settings_get" => &Settings.get/1,
+      "settings_update" => &Settings.update(&1, %{"proxyMode" => true}),
+      "certificates_listOffice" => &Certificates.list_office/1,
+      "certificates_uploadOffice" => &Certificates.upload_office(&1, {:binary, "p12"}, "secret"),
+      "certificates_replaceOffice" =>
+        &Certificates.replace_office(&1, "k1", {:binary, "p12"}, "secret"),
+      "certificates_removeOffice" => &Certificates.remove_office(&1, "k1"),
+      "meiLimit_get" => &MeiLimit.get(&1, "c1"),
+      "meiLimit_setManualRevenue" =>
+        &MeiLimit.set_manual_revenue(&1, "c1", %{"year" => 2026, "amount" => 100}),
+      "nfeMarketplaces_list" => &NfeMarketplaces.list(&1, "c1"),
+      "nfeMarketplaces_save" =>
+        &NfeMarketplaces.save(&1, "c1", %{
+          "name" => "Loja Exemplo",
+          "cnpj" => "11222333000181",
+          "storeId" => "loja"
+        }),
+      "nfeMarketplaces_delete" => &NfeMarketplaces.remove(&1, "c1", "m1"),
       "accountantPackage_get" => &AccountantPackage.get(&1, "c1"),
       "accountantPackage_update" =>
         &AccountantPackage.update(&1, "c1", %{"accountantEmail" => "a@b.co"}),
@@ -199,9 +221,9 @@ defmodule CorvoNfse.OpenapiCoverageTest do
                           {op["operationId"], String.upcase(method), path, op}
                         end)
 
-  test "the vendored contract is 0.4.0 with 111 operations" do
-    assert @contract["info"]["version"] == "0.4.0"
-    assert length(@contract_operations) == 111
+  test "the vendored contract is 0.6.0 with 123 operations" do
+    assert @contract["info"]["version"] == "0.6.0"
+    assert length(@contract_operations) == 123
   end
 
   test "every operationId of the contract is implemented, and nothing else is mapped" do
@@ -243,6 +265,97 @@ defmodule CorvoNfse.OpenapiCoverageTest do
       assert_query(query, @op)
       assert_idempotency(request, @op)
       assert_body(request, @op)
+    end
+  end
+
+  # Calls that pass every query option of the SDK function.
+  defp calls_with_every_option do
+    page = [limit: 1, cursor: "x"]
+    competence = [from: "2026-01-01", to: "2026-01-31"]
+
+    %{
+      "companies_list" => &Companies.list(&1, [proxy_status: "ok"] ++ page),
+      "certificates_list" => &Certificates.list(&1, "c1", page),
+      "certificates_listOffice" => &Certificates.list_office(&1, page),
+      "companies_getNfeSettings" => &Companies.nfe_settings(&1, "c1", check: "sefaz"),
+      "meiLimit_get" => &MeiLimit.get(&1, "c1", year: 2026),
+      "serviceFavorites_list" => &ServiceFavorites.list(&1, "c1", kind: "product"),
+      "serviceTaxProfiles_list" => &ServiceTaxProfiles.list(&1, "c1", date: "2026-01-01"),
+      "plans_list" => &Plans.list(&1, [cycle: "annual"] ++ page),
+      "plans_get" => &Plans.get(&1, "solo", cycle: "annual"),
+      "credits_listHistory" => &Credits.history(&1, page),
+      "credits_listPlans" => &Credits.plans(&1, page),
+      "customers_search" => &Customers.search(&1, [search: "ada"] ++ page),
+      "imports_listRows" => &Imports.list_rows(&1, "m1", [status: "error"] ++ page),
+      "credits_previewPurchase" => &Credits.preview_purchase(&1, 5),
+      "imports_list" => &Imports.list(&1, limit: 5),
+      "integrationConnections_listEvents" =>
+        &IntegrationConnections.list_events(&1, "n1", limit: 5),
+      "integrationConnections_listOperations" =>
+        &IntegrationConnections.list_operations(&1, "n1", limit: 5),
+      "invoicePackage_download" =>
+        &InvoicePackage.download(&1, "c1", "2026-10", include: ["xml", "pdf"]),
+      "invoicePackage_summary" => &InvoicePackage.summary(&1, "c1", "2026-10"),
+      "integrationOperations_listPending" =>
+        &IntegrationOperations.list_pending(&1, environment: "test", limit: 1),
+      "invoices_list" =>
+        &Invoices.list(
+          &1,
+          [
+            company_id: "c1",
+            status: "authorized",
+            external_id: "e",
+            customer_tax_id: "52998224725",
+            type: "nfse",
+            origin: "api"
+          ] ++ competence ++ page
+        ),
+      "invoices_listEvents" => &Invoices.events(&1, "i1", page),
+      "invoices_downloadPdf" => &Invoices.pdf(&1, "i1", layout: "a4"),
+      "invoices_validate" => &Invoices.validate(&1, %{"type" => "nfe"}, include_xml: true),
+      "invoices_overview" => &Invoices.overview(&1, period: "30d"),
+      "invoices_listInutilizations" =>
+        &Invoices.list_inutilizations(
+          &1,
+          [type: "nfe", company_id: "c1", status: "pending"] ++ page
+        ),
+      "invoices_numberGaps" => &Invoices.number_gaps(&1, "nfe", company_id: "c1"),
+      "schedules_list" =>
+        &Schedules.list(&1, [company_id: "c1", status: "active", type: "nfe"] ++ page),
+      "schedules_listRuns" => &Schedules.list_runs(&1, "s1", [type: "nfe"] ++ page),
+      "webhooks_list" => &Webhooks.list(&1, page),
+      "webhookDeliveries_list" =>
+        &Deliveries.list(
+          &1,
+          [
+            hours: 48,
+            environment: "test",
+            invoice_id: "i1",
+            document_id: "d1",
+            event_type: "nfse.invoice.authorized",
+            status: "failed"
+          ] ++ page
+        ),
+      "webhookDeliveries_stats" => &Deliveries.stats(&1, hours: 48, environment: "test")
+    }
+  end
+
+  for {operation_id, _method, _path, op} <- @contract_operations,
+      Enum.any?(Map.get(op, "parameters", []), &(&1["in"] == "query")) do
+    @operation_id operation_id
+    @op op
+
+    test "#{operation_id} can send every query parameter the contract declares" do
+      # an operation with query parameters and no entry here fails right away
+      call = Map.fetch!(calls_with_every_option(), @operation_id)
+      expect_request(canned_response(@op))
+
+      assert {:ok, _result} = call.(client())
+
+      declared = for %{"in" => "query", "name" => name} <- @op["parameters"], do: name
+      query = URI.parse(assert_request().url).query || ""
+
+      assert Enum.sort(Map.keys(URI.decode_query(query))) == Enum.sort(declared)
     end
   end
 

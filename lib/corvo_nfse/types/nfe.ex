@@ -24,6 +24,10 @@ defmodule CorvoNfse.Types.Nfe do
     * NF-e: `"tpImp"` (DANFE layout: 1 portrait, 2 landscape) and, to schedule,
       `"options" => %{"type" => "SCHEDULE" | "RECURRING", "recurrence" => ...}`
       with `"competenceDate"`
+    * NF-e: `"indPres"` (1, 2, 3, 4, 5 or 9; default 2 with an intermediary,
+      else 1) and `"intermediary"` (see `t:intermediary/0`), for a sale on a
+      marketplace. An invalid one is the issue `NFE_INTERMEDIARY_INVALID` in the
+      `details` of `NFE_VALIDATION_FAILED`
     * NFC-e: `"indPres"` (1 in person, 4 delivery, 5 outside the establishment)
       and `"contingency" => "offline"` to issue off-line (answers `201` with
       `"contingency_pending"`, `"qrCode"`, `"xmlUrl"` and `"pdfUrl"`)
@@ -68,6 +72,18 @@ defmodule CorvoNfse.Types.Nfe do
   @type recipient :: map()
 
   @typedoc """
+  The platform of a marketplace sale: `"cnpj"` of the platform and `"id"`, the
+  seller id there (`idCadIntTran`). Not with `"indPres"` 5.
+  """
+  @type intermediary :: map()
+
+  @typedoc """
+  A saved marketplace (`CorvoNfse.Resources.NfeMarketplaces`): `"id"`,
+  `"companyId"`, `"name"`, `"cnpj"`, `"storeId"` and `"createdAt"`.
+  """
+  @type marketplace :: map()
+
+  @typedoc """
   A payment: `"tPag"` (2 digits, e.g. `"01"` cash, `"17"` Pix), `"amount"` and
   an optional `"card"` (`"tpIntegra"` 1 integrated, needs `"cnpj"` and `"cAut"`;
   2 not integrated; plus `"tBand"`). The payments minus `"change"` must equal
@@ -78,7 +94,8 @@ defmodule CorvoNfse.Types.Nfe do
   @typedoc """
   Result of issuing: `%{"type" => "nfe" | "nfce", "id" => id, "status" =>
   status}`, plus `"replayed" => true` when the same `Idempotency-Key` and body
-  had already created it.
+  had already created it, and `"warnings"` when the note passes the MEI yearly
+  limit.
   """
   @type accepted :: map()
 
@@ -90,7 +107,8 @@ defmodule CorvoNfse.Types.Nfe do
 
   @typedoc """
   Result of `Invoices.validate/3`: `%{"valid" => true, "accessKeyPreview" =>
-  key}`, plus `"xml"` with `include_xml: true`.
+  key}`, plus `"xml"` with `include_xml: true` and `"warnings"` when the note would pass
+  the MEI yearly limit.
   """
   @type validation :: map()
 

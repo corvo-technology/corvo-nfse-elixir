@@ -7,6 +7,7 @@ defmodule CorvoNfse.Error do
     * `:status` - HTTP status code; `0` for network/timeout failures.
     * `:code` - stable machine-readable code (`"ERROR_VALIDATION"`,
       `"http_500"`, `"network_error"`, `"timeout"`, `"invalid_json"`).
+      The list of codes grows: match the ones you handle and keep a catch-all.
     * `:message` - human-readable message.
     * `:details` - list of `%{"field" => ..., "code" => ..., "message" => ...}`
       maps for body validation failures (passed through unchanged).

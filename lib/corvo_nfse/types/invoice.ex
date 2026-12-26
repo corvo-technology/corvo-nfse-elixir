@@ -68,7 +68,10 @@ defmodule CorvoNfse.Types.Invoice do
     :cancellationRequestedAt,
     :substitutesInvoiceId,
     :substitutionDescription,
-    :portalFlag
+    :portalFlag,
+    :certificate,
+    :authorizedBy,
+    :warnings
   ]
 
   @type t :: %__MODULE__{
@@ -120,7 +123,13 @@ defmodule CorvoNfse.Types.Invoice do
           substitutesInvoiceId: String.t() | nil,
           substitutionDescription: String.t() | nil,
           # "taker_rejected" | "blocked", from the national portal
-          portalFlag: String.t() | nil
+          portalFlag: String.t() | nil,
+          # %{"id" => ...} of the certificate that signed
+          certificate: map() | nil,
+          # %{"type" => ..., "label" => ...}: who asked for the note
+          authorizedBy: map() | nil,
+          # only on the issuing answer, see `CorvoNfse.Types.MeiLimit.warning/0`
+          warnings: [map()] | nil
         }
 
   @typedoc """
@@ -150,6 +159,18 @@ defmodule CorvoNfse.Types.Invoice do
       (optional, up to 2000, DPS `xInfComp`)
     * `customer.foreign` (optional) - a customer outside Brazil; cannot be
       combined with `customer.taxId` or `customer.address`
+    * `customer.name` - required with a `taxId`, unless that customer was saved
+      from an earlier invoice
+    * `customer.address` - besides `street`, `city`, `state`, `zip` and
+      `country`: `number`, `district`, `complement`, `cityCode` (IBGE, 7
+      digits) and `municipalityCode`. `number`, `district` and `cityCode` are
+      required when the ISS is withheld
+    * `service.foreignTrade` - required with `customer.foreign` (DPS `comExt`):
+      `serviceMode`, `relationship`, `currency` (Banco Central code, e.g.
+      `"220"`), `amountInCurrency`, `supportMechanismProvider`,
+      `supportMechanismTaker` and `temporaryGoodsMovement` (all required);
+      `importDeclarationNumber`, `exportRegistrationNumber`, `resultCountry`,
+      `sendToMdic`, `invoiceNumber` and `exchangeContractNumber` (optional)
   """
   @type create_params :: map()
 

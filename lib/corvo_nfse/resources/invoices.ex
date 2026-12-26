@@ -128,7 +128,11 @@ defmodule CorvoNfse.Resources.Invoices do
 
   `type:` is `"nfse"` (default), `"nfe"`, `"nfce"` or `"all"` (every type in
   one summary shape); `origin:` is `"dashboard"`, `"api"`, `"integration"`,
-  `"schedule"` or `"import"`. `external_id:` works for every type.
+  `"schedule"` or `"import"`. `external_id:` works for every type. With
+  `type: "all"`, only `company_id:`, `status:`, `external_id:` and `origin:`
+  (`"integration"`, `"schedule"` or `"import"`) apply, and each item also has
+  `"customerName"`, `"description"`, `"itemCount"`, `"scheduledFor"`,
+  `"portalFlag"`, `"errorCode"` and `"errorMessage"` (all nullable).
 
   Filters use snake_case options (`company_id:`, `external_id:`) and are sent
   on the wire as `companyId`, `externalId`, etc.

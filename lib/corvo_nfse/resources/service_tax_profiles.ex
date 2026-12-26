@@ -10,7 +10,12 @@ defmodule CorvoNfse.Resources.ServiceTaxProfiles do
     Transport.request(client, :get, base(company_id), query: [date: Keyword.get(opts, :date)])
   end
 
-  @doc "Creates a profile in the company catalog."
+  @doc """
+  Creates a profile in the company catalog. Besides the classification
+  (`"cst"`, `"classCode"` and `"operationIndicator"` go together), it takes
+  `"pisCofinsCst"` and `"approximateTaxRates"` (`%{"federal", "municipal",
+  "state"}` in percent, Lei 12.741/2012).
+  """
   @spec create(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def create(client, company_id, params) when is_map(params) do
     Transport.request(client, :post, base(company_id), json: params)

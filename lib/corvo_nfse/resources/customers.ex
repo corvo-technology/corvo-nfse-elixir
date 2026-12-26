@@ -1,7 +1,9 @@
 defmodule CorvoNfse.Resources.Customers do
   @moduledoc """
   Customers saved from issued invoices (`/v1/customers`), keyed by CPF or CNPJ
-  (digits only).
+  without punctuation (the CNPJ may be alphanumeric). A customer abroad has
+  `"taxId" => nil`, its data in `"foreign"` and is addressed by its `"id"`: pass
+  it wherever `tax_id` is expected.
 
       {:ok, page} = CorvoNfse.Resources.Customers.search(client, search: "ada")
       {:ok, customer} = CorvoNfse.Resources.Customers.get(client, "52998224725")
@@ -16,7 +18,11 @@ defmodule CorvoNfse.Resources.Customers do
   @type search_option ::
           {:search, String.t()} | {:limit, pos_integer()} | {:cursor, String.t()}
 
-  @doc "Lists saved customers, most recently used first (`GET /v1/customers`)."
+  @doc """
+  Lists saved customers, most recently used first (`GET /v1/customers`).
+  `search:` matches part of the name or of the e-mail, or the start of the
+  CPF/CNPJ (or NIF of a customer abroad).
+  """
   @spec search(Client.t(), [search_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def search(client, opts \\ []) do
     Transport.list(client, "/customers", search_query(opts), :raw)
@@ -28,15 +34,15 @@ defmodule CorvoNfse.Resources.Customers do
     Transport.paginate(client, "/customers", search_query(opts), :raw)
   end
 
-  @doc "Reads a saved customer by CPF or CNPJ (`GET /v1/customers/:taxId`)."
+  @doc "Reads a saved customer by CPF, CNPJ or id (`GET /v1/customers/:taxId`)."
   @spec get(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def get(client, tax_id) do
     Transport.request(client, :get, "/customers/#{Transport.segment(tax_id)}")
   end
 
   @doc """
-  Corrects the `"name"` or `"email"` (`nil` clears it) of a saved customer
-  (`PATCH /v1/customers/:taxId`).
+  Corrects the `"name"`, `"email"` (`nil` clears it), `"address"`, `"indIeDest"`
+  or `"stateRegistration"` of a saved customer (`PATCH /v1/customers/:taxId`).
   """
   @spec update(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def update(client, tax_id, params) when is_map(params) do

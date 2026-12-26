@@ -2,7 +2,7 @@ defmodule CorvoNfse do
   @moduledoc """
   Official Elixir SDK for the Corvo NFS-e API.
 
-  All 111 operations of the public API contract 0.4.0 (`spec/openapi.json`):
+  All 123 operations of the public API contract 0.6.0 (`spec/openapi.json`):
   NFS-e, NF-e and NFC-e, cursor pagination, envelope unwrapping and result-style errors.
 
   ## Quickstart
@@ -49,7 +49,8 @@ defmodule CorvoNfse do
       `AccountantPackage`, `Schedules`, `Imports`, `FiscalProfiles`,
       `ServiceTaxProfiles`, `DpsSequence`, `FiscalPortal`, `Integrations`,
       `IntegrationConnections`, `IntegrationOperations`, `Webhooks`
-      (+ `Webhooks.Deliveries`), `Credits`, `Billing`, `Health`.
+      (+ `Webhooks.Deliveries`), `Credits`, `Billing`, `Health`, `Plans`,
+      `Settings`, `MeiLimit`, `NfeMarketplaces`.
     * `CorvoNfse.Types.Nfe` - NF-e and NFC-e request/response shapes.
     * `CorvoNfse.Types.*` - wire types mirroring the Node SDK.
   """

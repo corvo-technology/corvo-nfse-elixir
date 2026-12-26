@@ -16,7 +16,12 @@ defmodule CorvoNfse.Resources.IntegrationOperations do
     )
   end
 
-  @doc "Reads one sale, with the service its invoice would describe."
+  @doc """
+  Reads one sale, with the service its invoice would describe.
+  `"remembersCustomer"` is `true` when confirming the customer also covers the
+  next charges of the subscription. `"blockReason"` is free text (for example
+  `"customer_memory_mismatch"`).
+  """
   @spec get(Client.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def get(client, id), do: Transport.request(client, :get, path(id))
 

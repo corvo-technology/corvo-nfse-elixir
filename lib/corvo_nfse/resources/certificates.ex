@@ -1,8 +1,11 @@
 defmodule CorvoNfse.Resources.Certificates do
   @moduledoc """
-  A1 (`.p12`) certificate management for a company.
+  A1 (`.p12`) certificate management: the certificate of a company and, in the
+  office mode (see `CorvoNfse.Resources.Settings`), the office certificates
+  shared by several companies (`/v1/certificates`).
 
       CorvoNfse.Resources.Certificates.upload(client, company_id, {:file, "cert.p12"}, "secret")
+      CorvoNfse.Resources.Certificates.upload_office(client, {:file, "office.p12"}, "secret")
   """
 
   alias CorvoNfse.{Client, Error, Transport}
@@ -22,15 +25,8 @@ defmodule CorvoNfse.Resources.Certificates do
           {:ok, map()} | {:error, Error.t()}
   def upload(client, company_id, source, password, opts \\ [])
       when is_binary(password) do
-    {bytes, default_name} = read_source!(source)
-    file_name = opts |> Keyword.get(:file_name, default_name) |> sanitize_file_name()
-
-    {body, content_type} = multipart(bytes, file_name, password)
-
-    Transport.request(client, :post, "/companies/#{Transport.segment(company_id)}/certificates",
-      raw_body: body,
-      content_type: content_type
-    )
+    path = "/companies/#{Transport.segment(company_id)}/certificates"
+    post_certificate(client, path, source, password, opts)
   end
 
   @doc "Lists a company's certificates (`GET /v1/companies/:companyId/certificates`)."
@@ -47,6 +43,59 @@ defmodule CorvoNfse.Resources.Certificates do
     )
   end
 
+  @doc """
+  Lists the office certificates (`GET /v1/certificates`) with cursor
+  pagination, see `t:CorvoNfse.Types.Certificate.proxy/0`.
+  """
+  @spec list_office(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
+  def list_office(client, opts \\ []) do
+    query = [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
+    Transport.list(client, "/certificates", query, :raw)
+  end
+
+  @doc """
+  Uploads an office certificate, the A1 (e-CPF or e-CNPJ) of the accountant
+  (`POST /v1/certificates`). Takes the same source and `file_name:` as
+  `upload/5`. Point companies to it with `Companies.update/3`
+  (`"certificateId"`) or `Companies.create_batch/3`.
+
+  Fails with `ERROR_PROXY_MODE_UNAVAILABLE`, `ERROR_PROXY_MODE_DISABLED` or
+  `ERROR_CERTIFICATE_ALREADY_EXISTS` (409).
+  """
+  @spec upload_office(Client.t(), Certificate.upload_source(), String.t(), [upload_option()]) ::
+          {:ok, map()} | {:error, Error.t()}
+  def upload_office(client, source, password, opts \\ []) when is_binary(password) do
+    post_certificate(client, "/certificates", source, password, opts)
+  end
+
+  @doc """
+  Replaces an office certificate, for example at renewal
+  (`POST /v1/certificates/:id/replace`). Every company moves to the new one and
+  paused schedules resume; the answer adds `"movedCompanies"` and
+  `"holderChanged"` (check the power of attorney when `true`).
+  """
+  @spec replace_office(
+          Client.t(),
+          String.t(),
+          Certificate.upload_source(),
+          String.t(),
+          [upload_option()]
+        ) :: {:ok, map()} | {:error, Error.t()}
+  def replace_office(client, id, source, password, opts \\ []) when is_binary(password) do
+    path = "/certificates/#{Transport.segment(id)}/replace"
+    post_certificate(client, path, source, password, opts)
+  end
+
+  @doc """
+  Removes an office certificate (`DELETE /v1/certificates/:id`); 204 yields
+  `{:ok, nil}`. Fails with `ERROR_CERTIFICATE_IN_USE` while a company still
+  issues with it.
+  """
+  @spec remove_office(Client.t(), String.t()) :: {:ok, nil} | {:error, Error.t()}
+  def remove_office(client, id) do
+    Transport.request(client, :delete, "/certificates/#{Transport.segment(id)}")
+  end
+
   @doc "Deletes a certificate; 204 yields `{:ok, nil}`."
   @spec remove(Client.t(), String.t(), String.t()) :: {:ok, nil} | {:error, Error.t()}
   def remove(client, company_id, cert_id) do
@@ -54,6 +103,15 @@ defmodule CorvoNfse.Resources.Certificates do
       "/companies/#{Transport.segment(company_id)}/certificates/#{Transport.segment(cert_id)}"
 
     Transport.request(client, :delete, path)
+  end
+
+  defp post_certificate(client, path, source, password, opts) do
+    {bytes, default_name} = read_source!(source)
+    file_name = opts |> Keyword.get(:file_name, default_name) |> sanitize_file_name()
+
+    {body, content_type} = multipart(bytes, file_name, password)
+
+    Transport.request(client, :post, path, raw_body: body, content_type: content_type)
   end
 
   defp read_source!({:file, path}) do
