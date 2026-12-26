@@ -258,7 +258,7 @@ padaria = Client.with_workspace(client, workspace_id)
 for row <- usage["workspaces"], do: IO.puts("#{row["name"]}: #{row["used"]}")
 ```
 
-The workspace can be chosen on the client (`CorvoNfse.new(workspace_id: id)`), with `Client.with_workspace/2` (a new client struct, also for a single call) or with `workspace_id:` in the `opts` of the functions that take them. Without it the workspace of the key is used. Asking in one workspace for something of another answers **404**; errors such as `ERROR_WORKSPACE_PLAN_REQUIRED` come back in `error.code`. To change one, `Workspaces.update/3`: an absent key is unchanged, `%{"monthlyLimit" => nil}` removes the limit. Webhook events carry `"workspaceId"`.
+The workspace can be chosen on the client (`CorvoNfse.new(workspace_id: id)`), with `Client.with_workspace/2` (a new client struct, also for a single call) or with `workspace_id:` in the `opts` of the functions that take them. Without it the workspace of the key is used; `Client.without_workspace/1` goes back to it from a bound client. An empty or blank id, or `Client.with_workspace(client, nil)`, raises `ArgumentError` before any request, so an unfilled variable never acts on another workspace (`workspace_id: nil` in `opts` keeps the client's). Asking in one workspace for something of another answers **404**; errors such as `ERROR_WORKSPACE_PLAN_REQUIRED` come back in `error.code`. To change one, `Workspaces.update/3`: an absent key is unchanged, `%{"monthlyLimit" => nil}` removes the limit. Webhook events carry `"workspaceId"`.
 
 ### Office mode (an accountant issues for many companies)
 

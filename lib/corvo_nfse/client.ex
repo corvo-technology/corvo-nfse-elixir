@@ -38,8 +38,9 @@ defmodule CorvoNfse.Client do
       CorvoNfse.Resources.Invoices.get(Client.with_workspace(client, id), invoice_id)
 
   Functions that take `opts` also accept `workspace_id:`, which wins over the
-  client's (`nil` keeps the client's; use `with_workspace(client, nil)` to
-  drop it).
+  client's (`nil` keeps the client's). To go back to the workspace of the key,
+  use `without_workspace/1`. An empty or blank id raises `ArgumentError` before
+  any request, so an unfilled variable never acts on another workspace.
 
   The header is never sent to `/workspaces*`, `/plans*` or `/health*`, which do
   not accept it. Sending it needs a `full_access` key; an id that is not yours,
@@ -123,14 +124,29 @@ defmodule CorvoNfse.Client do
   @doc """
   Returns a copy of the client bound to one workspace: every call made with it
   sends `Corvo-Workspace: <workspace_id>` (except on the routes that do not
-  accept it). `nil` removes the binding. The original client is unchanged.
+  accept it). The original client is unchanged.
 
-  Raises `ArgumentError` for anything but a non-empty string or `nil`.
+  Raises `ArgumentError` for `nil`, an empty or blank string, or a non-string;
+  use `without_workspace/1` to go back to the workspace of the key.
   """
-  @spec with_workspace(t(), String.t() | nil) :: t()
+  @spec with_workspace(t(), String.t()) :: t()
+  def with_workspace(%__MODULE__{}, nil) do
+    raise ArgumentError,
+          "CorvoNfse: with_workspace/2 needs a workspace id, got: nil " <>
+            "(use without_workspace/1 for the workspace of the key)"
+  end
+
   def with_workspace(%__MODULE__{} = client, workspace_id) do
     %{client | workspace_id: validate_workspace_id!(workspace_id)}
   end
+
+  @doc """
+  Returns a copy of the client bound to no workspace: its calls send no
+  `Corvo-Workspace` header and use the workspace of the key (a per-call
+  `workspace_id:` still wins). The original client is unchanged.
+  """
+  @spec without_workspace(t()) :: t()
+  def without_workspace(%__MODULE__{} = client), do: %{client | workspace_id: nil}
 
   @doc false
   # Applies the `workspace_id:` request option over the client's default.
@@ -142,14 +158,19 @@ defmodule CorvoNfse.Client do
     end
   end
 
-  # An empty id is refused: dropping the header would silently act on the
-  # key's own workspace.
+  # An empty or blank id is refused: dropping the header would silently act on
+  # the key's own workspace.
   defp validate_workspace_id!(nil), do: nil
-  defp validate_workspace_id!(id) when is_binary(id) and id != "", do: id
 
-  defp validate_workspace_id!(other) do
+  defp validate_workspace_id!(id) when is_binary(id) do
+    if String.trim(id) == "", do: invalid_workspace_id!(id), else: id
+  end
+
+  defp validate_workspace_id!(other), do: invalid_workspace_id!(other)
+
+  defp invalid_workspace_id!(value) do
     raise ArgumentError,
-          "CorvoNfse: workspace_id must be a non-empty string or nil, got: #{inspect(other)}"
+          "CorvoNfse: workspace_id must be a non-blank string, got: #{inspect(value)}"
   end
 
   defp fetch_api_key!(opts) do

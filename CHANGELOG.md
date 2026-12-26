@@ -12,8 +12,10 @@ the API with contract 0.7.0 is live.
 
 - `CorvoNfse.Resources.Workspaces`: `create/3`, `list/2`, `iterate/2`, `get/2`, `update/3` and `usage/1`.
 - The optional `Corvo-Workspace` header: `workspace_id:` on `CorvoNfse.new/1`, `Client.with_workspace/2`,
+  `Client.without_workspace/1`,
   and `workspace_id:` in the `opts` of the resource functions that have them. Never sent to
-  `/workspaces*`, `/plans*` or `/health*`. Without it, requests are as before.
+  `/workspaces*`, `/plans*` or `/health*`. Without it, requests are as before. `with_workspace/2` with
+  `nil`, and an empty or blank id anywhere, raise `ArgumentError`.
 - Types: `Types.Workspace` (with `UsageReport` and `UsageRow`) and `Types.Webhook.Event`; `workspaceId` on
   webhook events and deliveries; `shared` and the `workspace_limit_reached` reason on the quota status;
   the `"shared"` credit transaction source.

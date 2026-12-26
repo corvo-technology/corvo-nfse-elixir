@@ -158,13 +158,13 @@ defmodule CorvoNfse.WorkspacesTest do
       assert workspace_header(assert_request()) == []
     end
 
-    test "comes from the client, with_workspace/2 overrides it and nil removes it" do
+    test "comes from the client, with_workspace/2 overrides it and without_workspace/1 removes it" do
       expect_requests([ok(), ok(), ok(), ok()])
       scoped = client(workspace_id: @a)
 
       Invoices.get(scoped, "i1")
       Invoices.get(Client.with_workspace(scoped, @b), "i1")
-      Invoices.get(Client.with_workspace(scoped, nil), "i1")
+      Invoices.get(Client.without_workspace(scoped), "i1")
       # the original client is unchanged
       Invoices.get(scoped, "i1")
 
@@ -184,11 +184,36 @@ defmodule CorvoNfse.WorkspacesTest do
       assert header(hd(requests), "idempotency-key") == ["k"]
     end
 
-    test "an empty or non-string id raises instead of dropping the header" do
-      for bad <- ["", 1, :abc] do
+    test "with_workspace/2 raises for nil" do
+      assert_raise ArgumentError, ~r/without_workspace/, fn ->
+        Client.with_workspace(client(workspace_id: @a), nil)
+      end
+
+      assert_no_request()
+    end
+
+    test "new/1 accepts a nil or absent workspace_id" do
+      assert client(workspace_id: nil).workspace_id == nil
+      assert client().workspace_id == nil
+    end
+
+    test "without_workspace/1 still accepts a per-call id and binding again" do
+      expect_requests([ok(), ok()])
+      unbound = Client.without_workspace(client(workspace_id: @a))
+
+      Invoices.create(unbound, %{}, workspace_id: @b)
+      Invoices.get(Client.with_workspace(unbound, @b), "i1")
+
+      assert Enum.map(pop_requests(), &workspace_header/1) == [[@b], [@b]]
+    end
+
+    test "an empty, blank or non-string id raises instead of dropping the header" do
+      for bad <- ["", "   ", "\t\n", 1, :abc] do
         assert_raise ArgumentError, fn -> client(workspace_id: bad) end
         assert_raise ArgumentError, fn -> Client.with_workspace(client(), bad) end
         assert_raise ArgumentError, fn -> Invoices.list(client(), workspace_id: bad) end
+        assert_raise ArgumentError, fn -> Invoices.iterate(client(), workspace_id: bad) end
+        assert_raise ArgumentError, fn -> Invoices.pdf(client(), "i1", workspace_id: bad) end
       end
 
       assert_no_request()
