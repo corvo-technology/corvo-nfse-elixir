@@ -1,6 +1,6 @@
 defmodule CorvoNfse.Types.Certificate do
   @moduledoc """
-  Wire shape of an A1 (`.p12`) certificate stored for a company.
+  Wire shape of an A1 (`.p12`) certificate: of a company or of the office.
   """
 
   defstruct [
@@ -13,12 +13,14 @@ defmodule CorvoNfse.Types.Certificate do
     :validFrom,
     :validUntil,
     :status,
-    :createdAt
+    :createdAt,
+    :purpose
   ]
 
   @type t :: %__MODULE__{
           id: String.t(),
-          companyId: String.t(),
+          # nil for an office certificate
+          companyId: String.t() | nil,
           serialNumber: String.t(),
           issuer: String.t(),
           subject: String.t(),
@@ -26,8 +28,19 @@ defmodule CorvoNfse.Types.Certificate do
           validFrom: String.t(),
           validUntil: String.t(),
           status: String.t(),
-          createdAt: String.t()
+          createdAt: String.t(),
+          # "company" | "proxy" (treat as open)
+          purpose: String.t()
         }
+
+  @typedoc """
+  An office certificate: `"id"`, `"purpose"` (`"proxy"`), `"status"`,
+  `"serialNumber"`, `"issuer"`, `"validFrom"`, `"validUntil"`, `"holderName"`,
+  `"holderKind"` (`"cpf"`, `"cnpj"` or `"unknown"`), `"companiesCount"` and
+  `"createdAt"`. `Certificates.replace_office/5` adds `"movedCompanies"` and
+  `"holderChanged"`.
+  """
+  @type proxy :: map()
 
   @typedoc """
   A `.p12` file plus password for `CorvoNfse.Resources.Certificates.upload/4`:

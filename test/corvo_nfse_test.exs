@@ -4,7 +4,7 @@ defmodule CorvoNfseTest do
   alias CorvoNfse.Types.Webhook
 
   test "exposes the package version" do
-    assert CorvoNfse.version() == "0.4.0"
+    assert CorvoNfse.version() == "0.6.0"
   end
 
   test "new/1 builds a configured client" do
@@ -38,6 +38,8 @@ defmodule CorvoNfseTest do
     assert public_functions(CorvoNfse.Resources.Companies) ==
              [
                create: 2,
+               create_batch: 2,
+               create_batch: 3,
                get: 2,
                iterate: 1,
                iterate: 2,
@@ -51,7 +53,28 @@ defmodule CorvoNfseTest do
              ]
 
     assert public_functions(CorvoNfse.Resources.Certificates) ==
-             [list: 2, list: 3, remove: 3, upload: 4, upload: 5]
+             [
+               list: 2,
+               list: 3,
+               list_office: 1,
+               list_office: 2,
+               remove: 3,
+               remove_office: 2,
+               replace_office: 4,
+               replace_office: 5,
+               upload: 4,
+               upload: 5,
+               upload_office: 3,
+               upload_office: 4
+             ]
+
+    assert public_functions(CorvoNfse.Resources.Settings) == [get: 1, update: 2]
+
+    assert public_functions(CorvoNfse.Resources.MeiLimit) ==
+             [get: 2, get: 3, set_manual_revenue: 3]
+
+    assert public_functions(CorvoNfse.Resources.NfeMarketplaces) ==
+             [list: 2, remove: 3, save: 3]
 
     assert public_functions(CorvoNfse.Resources.Invoices) ==
              [

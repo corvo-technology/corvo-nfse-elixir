@@ -13,7 +13,12 @@ defmodule CorvoNfse.Resources.DpsSequence do
     Transport.request(client, :get, path(company_id))
   end
 
-  @doc "Sets the last used number: a map with the `lastNumber` key."
+  @doc """
+  Sets the last used number (`"lastNumber"`) and/or the `"series"` (`"1"` to
+  `"99999"`), both optional. The series only changes before the company reserves
+  its first DPS number (`ERROR_DPS_SERIES_LOCKED` after that) and its numbering
+  starts from scratch.
+  """
   @spec set(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def set(client, company_id, params) when is_map(params) do
     Transport.request(client, :put, path(company_id), json: params)

@@ -9,7 +9,11 @@ defmodule CorvoNfse.Resources.FiscalProfiles do
     Transport.request(client, :get, base(company_id))
   end
 
-  @doc "Creates a fiscal profile validity period (idempotent for an identical desired state)."
+  @doc """
+  Creates a fiscal profile validity period (idempotent for an identical desired
+  state). `"simplesApuracao"` is `"SN"`, or `"ISS_MUNICIPAL"` above the ISS
+  sublimit (the service tax profile then needs `issRate`); omit it for MEI.
+  """
   @spec upsert(Client.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
   def upsert(client, company_id, params) when is_map(params) do
     Transport.request(client, :put, base(company_id), json: params)

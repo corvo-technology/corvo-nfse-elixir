@@ -1,6 +1,6 @@
 defmodule CorvoNfse.Resources.Companies do
   @moduledoc """
-  Company management: create, list, iterate, get, update and remove.
+  Company management: create, create in batch, list, iterate, get, update and remove.
 
       CorvoNfse.Resources.Companies.create(client, %{
         "legalName" => "Acme Ltda",
@@ -12,7 +12,8 @@ defmodule CorvoNfse.Resources.Companies do
   alias CorvoNfse.{Client, Error, Transport}
   alias CorvoNfse.Types.{Common, Company}
 
-  @type list_option :: {:limit, pos_integer()} | {:cursor, String.t()}
+  @type list_option ::
+          {:limit, pos_integer()} | {:cursor, String.t()} | {:proxy_status, String.t()}
 
   @doc "Creates a company (`POST /v1/companies`)."
   @spec create(Client.t(), Company.create_params()) :: {:ok, map()} | {:error, Error.t()}
@@ -21,10 +22,37 @@ defmodule CorvoNfse.Resources.Companies do
   end
 
   @doc """
+  Registers 1 to 100 companies from their CNPJ in one call
+  (`POST /v1/companies/batch`). It needs the office mode on.
+
+  Each item takes `"cnpj"` (required), `"regime"` (else read from the CNPJ
+  registry) and `"aliquota"` (required for Simples Nacional). `certificate_id:`
+  points every company of the call to that office certificate.
+
+  `{:ok, data}` has `"created"`, `"exists"`, `"errors"` and one `"results"`
+  entry per item, in order: a failed row does not fail the call. See
+  `t:CorvoNfse.Types.Company.batch_result/0`.
+  """
+  @spec create_batch(Client.t(), [Company.batch_item()], [{:certificate_id, String.t()}]) ::
+          {:ok, Company.batch_result()} | {:error, Error.t()}
+  def create_batch(client, items, opts \\ []) when is_list(items) do
+    body =
+      case Keyword.get(opts, :certificate_id) do
+        nil -> %{"items" => items}
+        certificate_id -> %{"items" => items, "certificateId" => certificate_id}
+      end
+
+    Transport.request(client, :post, "/companies/batch", json: body)
+  end
+
+  @doc """
   Lists companies (`GET /v1/companies`) with cursor pagination.
 
   Returns `{:ok, %{data: [map], pagination: map}}`; `pagination` keeps the
   server's camelCase keys (`limit`, `hasMore`, `nextCursor`) unchanged.
+
+  `proxy_status:` (`"ok"`, `"problem"` or `"unknown"`) filters by the
+  power-of-attorney status of the office mode.
   """
   @spec list(Client.t(), [list_option()]) :: {:ok, Common.page()} | {:error, Error.t()}
   def list(client, opts \\ []) do
@@ -95,6 +123,10 @@ defmodule CorvoNfse.Resources.Companies do
   end
 
   defp list_query(opts) do
-    [limit: Keyword.get(opts, :limit), cursor: Keyword.get(opts, :cursor)]
+    [
+      limit: Keyword.get(opts, :limit),
+      cursor: Keyword.get(opts, :cursor),
+      proxyStatus: Keyword.get(opts, :proxy_status)
+    ]
   end
 end

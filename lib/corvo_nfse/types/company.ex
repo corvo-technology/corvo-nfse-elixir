@@ -39,7 +39,13 @@ defmodule CorvoNfse.Types.Company do
     :createdAt,
     :updatedAt,
     :deletedAt,
-    :setupGaps
+    :setupGaps,
+    :certificateId,
+    :dpsSeries,
+    :proxyStatus,
+    :proxyCheckedAt,
+    :proxyLastError,
+    :openingDate
   ]
 
   @type t :: %__MODULE__{
@@ -69,7 +75,15 @@ defmodule CorvoNfse.Types.Company do
           updatedAt: String.t(),
           deletedAt: String.t() | nil,
           # pending setup: "municipality_code", "certificate"
-          setupGaps: [String.t()]
+          setupGaps: [String.t()],
+          # the own or office certificate the company issues with
+          certificateId: String.t() | nil,
+          dpsSeries: String.t(),
+          # office mode: "unknown" | "ok" | "problem" (treat as open)
+          proxyStatus: String.t(),
+          proxyCheckedAt: String.t() | nil,
+          proxyLastError: String.t() | nil,
+          openingDate: String.t() | nil
         }
 
   @typedoc """
@@ -86,6 +100,9 @@ defmodule CorvoNfse.Types.Company do
       (0 to 100, at most 2 decimals)
     * `simplesIssRate` - `Simples Nacional` only: the effective ISS rate (%) of
       your bracket (1.80 to 5.00), needed when a customer withholds ISS
+    * `dpsSeries` - optional, `"1"` to `"99999"`; default: the workspace setting
+    * `openingDate` - optional, `YYYY-MM-DD`; sizes the MEI limit of the first
+      year (filled from the CNPJ registry when omitted)
   """
   @type create_params :: map()
 
@@ -96,8 +113,27 @@ defmodule CorvoNfse.Types.Company do
   `address*`, `municipalReg`, `defaultServiceCode` and the tax rates may be `null`. Send a new
   `simplesRate` to update the Simples rate (for example every month);
   `simplesIssRate: nil` removes the ISS rate.
+
+  Also accepted: `openingDate` (`nil` removes it) and `certificateId`, an office
+  certificate or the company's own; `nil` detaches, only from an office one
+  (`ERROR_CERTIFICATE_DETACH_NOT_ALLOWED` otherwise). `dpsSeries` is changed
+  with `CorvoNfse.Resources.DpsSequence.set/3`.
   """
   @type update_params :: map()
+
+  @typedoc """
+  One row of `Companies.create_batch/3`: `"cnpj"` (required), `"regime"`
+  (`"MEI"` or `"Simples Nacional"`) and `"aliquota"` (decimal string).
+  """
+  @type batch_item :: map()
+
+  @typedoc """
+  Result of `Companies.create_batch/3`: `"created"`, `"exists"`, `"errors"` and
+  `"results"`, each with `"cnpj"`, `"status"` (`"created"`, `"exists"` or
+  `"error"`), `"companyId"`, `"code"` and `"message"`. Row codes such as
+  `CNPJ_INVALID` or `QUOTA_EXCEEDED` are open strings.
+  """
+  @type batch_result :: map()
 
   @typedoc """
   Nested address object for create/update params: a plain JSON string-keyed

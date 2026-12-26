@@ -2,6 +2,34 @@
 
 All notable changes to `corvo_nfse` are documented here.
 
+## 0.6.0
+
+Follows the public API contract 0.6.0 (`spec/openapi.json`, including what is listed as unreleased
+there): all 123 operations are covered (12 new). Additive only: no existing public function changed.
+(There is no 0.5.0: the SDK number follows the contract number.)
+
+### Added
+
+- **Office mode:** `Settings.get/1` and `update/2`; `Certificates.list_office/2`, `upload_office/4`,
+  `replace_office/5` and `remove_office/2`; `Companies.create_batch/3`; `proxy_status:` on
+  `Companies.list/2` and `iterate/2`.
+- **MEI yearly limit:** `MeiLimit.get/3` and `set_manual_revenue/3`; `"warnings"` on the issuing,
+  calculate and validate answers.
+- **NF-e marketplaces:** `NfeMarketplaces.list/2`, `save/3` and `remove/3`; `"indPres"` and
+  `"intermediary"` in the NF-e request.
+- New fields, documented and in `CorvoNfse.Types.*`: company `certificateId`, `dpsSeries`, `proxyStatus`,
+  `proxyCheckedAt`, `proxyLastError`, `openingDate`; certificate `purpose`; invoice `certificate`,
+  `authorizedBy`, `warnings`; customer abroad (`id`, `foreign`); `service.foreignTrade` and more
+  `customer.address` keys; service tax profile `pisCofinsCst` and `approximateTaxRates`; DPS `series`;
+  `simplesApuracao` `"ISS_MUNICIPAL"`; `remembersCustomer`; the extra fields of `Invoices.list/2` with `type: "all"`.
+- The coverage test now also checks that every query parameter of the contract can be sent.
+
+### Changed
+
+- `Certificate.companyId` is `nil` for an office certificate.
+- `lastNumber` is optional in `DpsSequence.set/3`.
+- Every CNPJ field accepts the alphanumeric CNPJ; new error codes are open strings in `error.code`.
+
 ## 0.4.0
 
 Follows the public API contract 0.4.0 (`spec/openapi.json`): all 111 operations are covered (17 new).

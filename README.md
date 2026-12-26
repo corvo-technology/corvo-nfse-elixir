@@ -8,14 +8,14 @@ Elixir SDK for the [Corvo](https://corvo.tech) NFS-e API. Register companies, ca
 - **Webhook verification in one call.** HMAC-SHA256 against the raw body, constant-time.
 - The wire format is passed through unchanged: responses are plain maps with string keys, exactly as the server sent them. Library only, no CLI.
 
-Covers the 111 operations of the public API contract 0.4.0 (NFS-e, NF-e and NFC-e) (<https://corvo.tech/openapi.json>). Full API reference: <https://corvo.tech/en/docs>.
+Covers the 123 operations of the public API contract 0.6.0 (NFS-e, NF-e and NFC-e) (<https://corvo.tech/openapi.json>). Full API reference: <https://corvo.tech/en/docs>.
 
 ## Installation
 
 ```elixir
 def deps do
   [
-    {:corvo_nfse, "~> 0.4.0"}
+    {:corvo_nfse, "~> 0.6.0"}
   ]
 end
 ```
@@ -181,6 +181,104 @@ Look up a note by your own reference, of any type (`EXTERNAL_ID_AMBIGUOUS` with 
 
 Saved products (`ServiceFavorites.create/3` with `"kind" => "product"`, `list(client, company_id, kind: "product")`) and saved customers (`Customers.update/3` accepts `"address"`, `"indIeDest"` and `"stateRegistration"`) avoid typing the same data again; `Schedules` takes `type: "nfe"` for scheduled NF-e.
 
+### Sell on a marketplace (NF-e intermediary)
+
+Save the platform once, then name it in the NF-e. `nfe` is the request of [NF-e and NFC-e](#nf-e-and-nfc-e).
+
+```elixir
+alias CorvoNfse.Resources.{Invoices, NfeMarketplaces}
+
+{:ok, shop} =
+  NfeMarketplaces.save(client, company_id, %{
+    "name" => "Loja Exemplo",
+    "cnpj" => "11.222.333/0001-81",   # of the platform
+    "storeId" => "minha-loja"         # your store id there
+  })
+
+nfe = Map.merge(nfe, %{
+  "indPres" => 2,   # optional: 2 is the default with an intermediary
+  "intermediary" => %{"cnpj" => shop["cnpj"], "id" => shop["storeId"]}
+})
+
+{:ok, _} = Invoices.create(client, nfe, idempotency_key: "pedido-1043")
+{:ok, shops} = NfeMarketplaces.list(client, company_id)
+{:ok, _} = NfeMarketplaces.remove(client, company_id, shop["id"])
+```
+
+### MEI yearly limit
+
+```elixir
+alias CorvoNfse.Resources.MeiLimit
+
+{:ok, limit} = MeiLimit.get(client, company_id, year: 2026)
+limit["status"]   #=> "ok" | "near" | "exceeded" | "tolerance_exceeded"
+
+# what was billed outside Corvo; replaces the previous value
+{:ok, _} = MeiLimit.set_manual_revenue(client, company_id, %{"year" => 2026, "amount" => 12_500.50})
+```
+
+A note that passes the limit is still issued; the answer carries `"warnings"` (`MEI_LIMIT_EXCEEDED` or `MEI_LIMIT_TOLERANCE_EXCEEDED`).
+
+### Office mode (an accountant issues for many companies)
+
+Off by default, and only where the installation offers it (`"proxyModeAvailable"`). One office certificate, plus the power of attorney each company grants.
+
+```elixir
+alias CorvoNfse.Resources.{Certificates, Companies, Settings}
+
+{:ok, _} = Settings.update(client, %{"proxyMode" => true})
+{:ok, cert} = Certificates.upload_office(client, {:file, "escritorio.p12"}, password)
+
+{:ok, batch} =
+  Companies.create_batch(
+    client,
+    [%{"cnpj" => "11222333000181", "aliquota" => "6.54"}],   # up to 100 rows
+    certificate_id: cert["id"]
+  )
+
+batch["results"]   # one per row: "created", "exists" or "error" with a "code"
+
+# companies whose power of attorney the government refused
+{:ok, page} = Companies.list(client, proxy_status: "problem")
+
+# at renewal every company moves to the new certificate
+{:ok, %{"movedCompanies" => _, "holderChanged" => _}} =
+  Certificates.replace_office(client, cert["id"], {:file, "novo.p12"}, password)
+```
+
+`Companies.update(client, id, %{"certificateId" => nil})` detaches a company from the office certificate; `Certificates.remove_office/2` only works when no company uses it.
+
+### Export a service
+
+With a customer outside Brazil, `service.foreignTrade` is required:
+
+```elixir
+{:ok, _} =
+  CorvoNfse.Resources.Invoices.create(client, %{
+    "companyTaxId" => "11222333000181",
+    "customer" => %{
+      "name" => "Example Inc",
+      "foreign" => %{
+        "country" => "US", "postalCode" => "10001", "city" => "New York", "region" => "NY",
+        "street" => "Example Street", "number" => "100", "district" => "Midtown",
+        "noTaxIdReason" => "not_required"
+      }
+    },
+    "service" => %{
+      "description" => "Software development",
+      "foreignTrade" => %{
+        "serviceMode" => "1", "relationship" => "0", "currency" => "220",
+        "amountInCurrency" => 300.0, "supportMechanismProvider" => "01",
+        "supportMechanismTaker" => "01", "temporaryGoodsMovement" => "1"
+      }
+    },
+    "amount" => 1500,
+    "competenceDate" => "2026-10-16"
+  })
+```
+
+Saved customers abroad have `"taxId" => nil`; read them by `"id"`: `Customers.get(client, id)`.
+
 ### Look up a CNPJ and manage customers
 
 ```elixir
@@ -304,8 +402,11 @@ end
 
 | Resource | Operations |
 |---|---|
-| `CorvoNfse.Resources.Companies` | `create`, `list`, `iterate`, `get`, `update`, `remove`, `nfe_settings`, `update_nfe_settings` |
-| `CorvoNfse.Resources.Certificates` | `upload`, `list`, `remove` |
+| `CorvoNfse.Resources.Companies` | `create`, `create_batch`, `list`, `iterate`, `get`, `update`, `remove`, `nfe_settings`, `update_nfe_settings` |
+| `CorvoNfse.Resources.Certificates` | `upload`, `list`, `remove`, `upload_office`, `list_office`, `replace_office`, `remove_office` |
+| `CorvoNfse.Resources.Settings` | `get`, `update` |
+| `CorvoNfse.Resources.MeiLimit` | `get`, `set_manual_revenue` |
+| `CorvoNfse.Resources.NfeMarketplaces` | `list`, `save`, `remove` |
 | `CorvoNfse.Resources.Invoices` | `create`, `create_batch`, `calculate`, `validate`, `get`, `get_by_external_id`, `list`, `iterate`, `resubmit`, `sync`, `discard`, `events`, `pdf`, `xml`, `download_url`, `send_email`, `cancel`, `cancel_document`, `correct`, `substitute`, `overview`, `review`, `list_inutilizations`, `iterate_inutilizations`, `create_inutilization`, `number_gaps` |
 | `CorvoNfse.Resources.InvoicePackage` | `summary`, `download` |
 | `CorvoNfse.Resources.Customers` | `search`, `iterate`, `get`, `update`, `remove` |
